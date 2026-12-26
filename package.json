@@ -1,0 +1,32 @@
+{
+  "name": "michanbot-brain",
+  "version": "0.0.0",
+  "description": "Shared Gemini AI backend Worker for MiChanBot with D1 chat memory, quota fallback, context providers, and natural language adaptation.",
+  "license": "MIT",
+  "private": true,
+  "homepage": "https://github.com/michanbot19/michanbot-brain-public#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/michanbot19/michanbot-brain-public.git"
+  },
+  "bugs": {
+    "url": "https://github.com/michanbot19/michanbot-brain-public/issues"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "deploy": "node scripts/check-private-config.mjs && wrangler deploy --config wrangler.jsonc",
+    "deploy:bootstrap": "node scripts/bootstrap-deploy.mjs",
+    "dev": "node scripts/check-private-config.mjs && wrangler dev --config wrangler.jsonc",
+    "start": "npm run dev",
+    "test": "node --test test/*.test.js test/*.test.mjs",
+    "typecheck": "wrangler types --config wrangler.example.jsonc && tsc --noEmit",
+    "deploy:check": "node scripts/check-private-config.mjs && wrangler deploy --dry-run --config wrangler.jsonc"
+  },
+  "devDependencies": {
+    "wrangler": "^4.158.0",
+    "typescript": "5.8.3"
+  }
+}
