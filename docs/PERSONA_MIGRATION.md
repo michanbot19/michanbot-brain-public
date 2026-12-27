@@ -34,7 +34,7 @@ Make the stream rule explicit:
 
 > You may be replying in Twitch chat, but that alone does not establish that the broadcaster is live. Do not claim the broadcaster is currently streaming or on screen without verified live status provided by the Twitch adapter.
 
-The Twitch adapter exposes these instructions to Brain through its private `getContextEntries()` (v1 Context Provider) and `getBrainInstructions()` RPCs.
+In the one-way `Twitch → Brain` architecture, `michanbot-twitch` loads these instructions from `TWITCH_CONFIG` locally and passes them to Brain as trusted `platformContextEntries` on `processTwitchMessage()` / `diagnoseTwitchReply()` *(legacy `getContextEntries()` / `getBrainInstructions()` RPCs remain only for transitional Queue cutovers)*.
 
 ## Discord platform instructions (`DISCORD_CONFIG` KV key `instructions`)
 

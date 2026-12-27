@@ -20,12 +20,11 @@ npm ci
 ## 2. Provision Cloudflare resources
 
 ```sh
-npx wrangler queues create my-bot-replies
 npx wrangler kv namespace create my-bot-config
 npx wrangler d1 create my-bot-chat-memory
 ```
 
-Create the Queue **only once** and reuse the exact same Queue name in `michanbot-twitch`.
+*(Brain no longer requires a Cloudflare Queue or Twitch Service Binding—the Queue lives inside `michanbot-twitch`.)*
 
 ## 3. Configure local `wrangler.jsonc`
 
@@ -35,12 +34,9 @@ npm run setup
 
 `npm run setup` copies `wrangler.example.jsonc` to your local **git-ignored** `wrangler.jsonc` (and refuses to overwrite an existing file). Replace every placeholder in `wrangler.jsonc`:
 - `name`: your Brain Worker name (e.g. `"my-bot-brain"`)
-- `queues.consumers[0].queue`: `"my-bot-replies"`
 - `d1_databases[0].database_name`: `"my-bot-chat-memory"`
 - `d1_databases[0].database_id`: your D1 UUID
 - `kv_namespaces[0].id`: your KV namespace ID from Step 2 *(keep `"binding": "BRAIN_CONFIG"` unchanged)*
-- `services[0].service`: your Twitch Worker name (e.g. `"my-bot-twitch"`; do not add a legacy `"environment"` field unless using a named Wrangler environment)
-- `vars.BOT_LOGIN`: your Twitch **Bot Account's** lowercase username — **must match** the Bot Account configured in `michanbot-twitch` (whether set via `/setup`, `/admin`, or `TWITCH_BOT_LOGIN`). Even when you use `michanbot-twitch`'s `/setup` wizard or `/admin` (which store Twitch identity in `TWITCH_CONFIG` KV), Brain still reads `vars.BOT_LOGIN` from Brain's `wrangler.jsonc`, so changing the bot account in Twitch requires updating `BOT_LOGIN` here and redeploying Brain.
 - `vars.GEMINI_MODEL` & `vars.GEMINI_FALLBACK_MODEL`: explicit Gemini model IDs
 - `vars.DEFAULT_LANGUAGE`: `"English"`, `"Thai"`, or `"Japanese"` (omitting defaults to `"Thai"`)
 - Optional `LANGUAGE_ADAPTATION_*` vars (see [CONFIGURATION.md](CONFIGURATION.md))
@@ -59,26 +55,18 @@ npx wrangler kv key put "gemini:persona:core" \
 
 The SQL migration files under `migrations/` are the single source of truth for Brain's D1 schema. This command applies both `migrations/0001_chat_messages.sql` (`chat_messages`) and `migrations/0002_viewer_language_state.sql` (`viewer_language_state`). *(Brain also auto-creates both tables with `CREATE TABLE IF NOT EXISTS` on first D1 access if a brand-new database has not been migrated manually.)* Keep Twitch-specific rules out of `gemini:persona:core` — those belong in `michanbot-twitch`'s `TWITCH_CONFIG` KV namespace.
 
-## 5. Reciprocal Brain/Twitch first-install bootstrap
+## 5. Validate, deploy Brain, and set secret
 
-Cloudflare validates Service Bindings on deploy, so deploying a Worker that binds to another Worker that does not yet exist will fail. Because Brain binds to `TWITCH_SERVICE` and Twitch binds to `MICHANBOT_BRAIN`, follow this deterministic three-step order on a brand-new deployment (keeping EventSub disabled until step 3 finishes):
+Brain is completely standalone and deploys in a single step:
 
-1. **Validate & bootstrap-deploy Brain** (generates a temporary `.wrangler/bootstrap.jsonc` with `services`, `queues`, and `triggers` temporarily omitted—matching the browser bootstrap step—and rebases relative paths cleanly):
-   ```sh
-   npm run typecheck
-   npm test
-   npm run deploy:check
-   npm run deploy:bootstrap
-   npx wrangler secret put GEMINI_API_KEY
-   ```
-   > **Bootstrap safety guard:** `npm run deploy:bootstrap` is strictly for creating a **brand-new** Brain Worker. Before deploying, it verifies with Cloudflare that the target Worker does **not** already exist and refuses if `wrangler.jsonc` is tracked in Git—so it cannot accidentally strip `services`, `queues`, or `triggers` from a live production Worker. Use `npm run deploy` for all subsequent updates. (You can test bootstrap config generation offline anytime with `node scripts/bootstrap-deploy.mjs --dry-run`.)
-2. **Deploy `michanbot-twitch`** ([michanbot-twitch-public](https://github.com/michanbot19/michanbot-twitch-public)) using the same Queue name and Brain Worker name (`npm run deploy` in `michanbot-twitch`). Do **not** register Twitch EventSub yet.
-3. **Activate Brain's full configuration** (restoring `TWITCH_SERVICE`, the Queue consumer, and the daily Cron):
-   ```sh
-   npm run deploy
-   ```
-4. **Finish Twitch `/setup`** (authorize Bot + Main Streamer accounts, register EventSub, test a live `@mention` reply).
+```sh
+npm run typecheck
+npm test
+npm run deploy:check
+npm run deploy
+npx wrangler secret put GEMINI_API_KEY
+```
 
-*(Note: offline unit tests and `--dry-run` checks validate config generation, relative path resolution, and Worker bundling, not live Cloudflare account provisioning.)*
+Then deploy **[michanbot-twitch-public](https://github.com/michanbot19/michanbot-twitch-public)** pointing its `BRAIN_SERVICE` service binding at your Brain Worker name (`my-bot-brain`), and finish Twitch `/setup`.
 
 Watch live logs with `npx wrangler tail <your-brain-worker>`. See [CONFIGURATION_ERRORS.md](CONFIGURATION_ERRORS.md) for any logged configuration diagnostics.

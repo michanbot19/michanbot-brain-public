@@ -18,7 +18,6 @@
   "scripts": {
     "setup": "node scripts/setup.mjs",
     "deploy": "node scripts/check-private-config.mjs && wrangler deploy --config wrangler.jsonc",
-    "deploy:bootstrap": "node scripts/bootstrap-deploy.mjs",
     "dev": "node scripts/check-private-config.mjs && wrangler dev --config wrangler.jsonc",
     "start": "npm run dev",
     "test": "node --test test/*.test.js test/*.test.mjs",

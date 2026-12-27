@@ -21,10 +21,9 @@ flowchart LR
     Twitch["Twitch<br/>Chat & Channel Events"]
 
     subgraph Cloudflare["Your Cloudflare Account (Free Plan)"]
-        Adapter["michanbot-twitch<br/>Twitch Adapter<br/>/setup & /admin UI"]
+        Adapter["michanbot-twitch<br/>Twitch Adapter & Queue<br/>/setup & /admin UI"]
         Brain["michanbot-brain (this repo)<br/>Private AI Engine<br/>Persona & 24h Memory"]
-        Adapter -->|"Events & context"| Brain
-        Brain -->|"Reply"| Adapter
+        Adapter <-->|"One-way RPC<br/>(events, context & reply)"| Brain
     end
 
     Gemini["Google Gemini<br/>Primary & Backup<br/>AI Models"]
@@ -36,7 +35,7 @@ flowchart LR
     style Brain stroke-width:3px
 ```
 
-Both Workers live in the same Cloudflare account: **[michanbot-twitch-public](https://github.com/michanbot19/michanbot-twitch-public)** connects to Twitch and hosts your `/setup` and `/admin` pages, while **`michanbot-brain`** stays private inside Cloudflare to manage your bot's personality, short-term chat memory, and Gemini requests.
+Both Workers live in the same Cloudflare account: **[michanbot-twitch-public](https://github.com/michanbot19/michanbot-twitch-public)** connects to Twitch, owns its Cloudflare Queue, and hosts your `/setup` and `/admin` pages, while **`michanbot-brain`** stays standalone and private inside Cloudflare to manage your bot's personality, short-term chat memory, and Gemini requests—receiving one-way RPC calls from `michanbot-twitch` with no reverse binding required.
 
 ## Why it's built this way
 
@@ -73,7 +72,7 @@ Creates your own **private** GitHub repository containing your non-secret `wrang
 
 ### Option B: CLI-based setup *(Wrangler CLI for developers)*
 
-Clones the repository locally, keeps your `wrangler.jsonc` **git-ignored** (`npm run setup`), and deploys with `npm run deploy:bootstrap` followed by `npm run deploy`. See the **[Developer / CLI Setup Guide](docs/SETUP_GUIDE.md)**.
+Clones the repository locally, keeps your `wrangler.jsonc` **git-ignored** (`npm run setup`), and deploys Brain standalone in a single step with `npm run deploy`. See the **[Developer / CLI Setup Guide](docs/SETUP_GUIDE.md)**.
 
 ---
 

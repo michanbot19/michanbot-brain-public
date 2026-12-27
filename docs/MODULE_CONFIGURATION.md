@@ -2,7 +2,7 @@
 
 The Brain Worker runs with `"workers_dev": false` and treats `GET /` (and `HEAD /`) as a minimal structural readiness check:
 
-- **HTTP `200`** `{ "status": "online", "service": "michanbot-brain", "readiness": "configuration" }` — when all required variables, secrets, and bindings (`assertBrainEnvironment` and `assertLegacyTwitchQueueEnvironment`, including `TWITCH_SERVICE` or legacy `MICHANBOT_TWITCH`) pass structural validation.
+- **HTTP `200`** `{ "status": "online", "service": "michanbot-brain", "readiness": "configuration" }` — when all required standalone Brain variables, secrets, and bindings (`assertBrainEnvironment`) pass structural validation (no Twitch Service Binding or `BOT_LOGIN` required).
 - **HTTP `503`** `{ "status": "unavailable", "service": "michanbot-brain", "readiness": "configuration" }` — when any required configuration is missing or invalid.
 
 `GET /` validates Worker configuration readiness only — it does **not** read KV, query D1, call Twitch/Gemini, prove live upstream health, or disclose missing variable names over HTTP. Detailed actionable diagnostics are logged to Worker logs (`npx wrangler tail`). All other HTTP routes return **HTTP `404`** `{ "error": "Not found" }` — Brain has no HTTP memory-admin or generation routes.

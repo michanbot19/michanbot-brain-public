@@ -3,13 +3,14 @@ import { getTwitchService, type BrainConfigKvEnv } from "../environment.ts";
 import type { NormalizedMessage } from "../utils.ts";
 import { DEFAULT_FALLBACK_LANGUAGE } from "../language.ts";
 import { COLD_START_INTRO_MAX_OUTPUT_TOKENS } from "../language-adaptation.ts";
-import { composePersona } from "../persona.ts";
+import { composePersona, validateAdapterInstructions } from "../persona.ts";
 import { GEMINI_SAFETY_SETTINGS, sanitizeUntrustedPromptText } from "../sanitize.ts";
 import {
   BRAIN_CORE_PERSONA_POLICY,
   DISCORD_CONTEXTUAL_FINISH_POLICY,
   DISCORD_CONTEXTUAL_START_POLICY,
   TWITCH_QUEUE_REQUEST_POLICY,
+  TWITCH_RPC_INSTRUCTIONS_POLICY,
   resolveGenericRpcPolicy,
   validateContextEntries
 } from "./policy.ts";
@@ -100,6 +101,13 @@ export interface TwitchReplyAssemblyInput {
   readonly input: NormalizedMessage;
   readonly botLogin?: unknown;
   readonly defaultLanguage?: ReplyLanguage;
+  /**
+   * Trusted platform_instructions entry/entries passed directly over the
+   * private Twitch → Brain Service Binding RPC (avoiding any Brain → Twitch callback).
+   * When omitted, falls back to the legacy TWITCH_SERVICE / MICHANBOT_TWITCH RPC.
+   */
+  readonly platformContextEntries?: unknown;
+  readonly platformInstructions?: string;
 }
 
 /**
@@ -445,7 +453,14 @@ export function buildTwitchGeminiPayload(params: {
 export async function assembleTwitchReplyRequest(
   params: TwitchReplyAssemblyInput
 ): Promise<GeminiModelRequestPayload> {
-  const { env, input, botLogin, defaultLanguage = DEFAULT_FALLBACK_LANGUAGE } = params;
+  const {
+    env,
+    input,
+    botLogin,
+    defaultLanguage = DEFAULT_FALLBACK_LANGUAGE,
+    platformContextEntries,
+    platformInstructions
+  } = params;
   const startedAt = Date.now();
   const messageId = input.messageId;
 
@@ -459,11 +474,61 @@ export async function assembleTwitchReplyRequest(
 
   // Collect required Twitch instructions first, then required Brain core persona
   // (preserving pre-migration I/O ordering).
-  const twitchInstructionEntries = await collectValidatedContext(
-    [createTwitchInstructionsProvider(env, messageId)],
-    undefined,
-    { messageId }
-  );
+  let twitchPlatformInstructions: string | undefined;
+  let rpcMethod: string;
+
+  if (platformContextEntries !== undefined || platformInstructions !== undefined) {
+    const validatedPlatformEntries = platformContextEntries !== undefined
+      ? withContextFailureLog(
+          "twitch.rpc",
+          platformContextEntries,
+          () => {
+            const validated = validateContextEntries(
+              platformContextEntries,
+              TWITCH_RPC_INSTRUCTIONS_POLICY,
+              { skipExpired: false }
+            );
+            const instructions = validated.filter(item => item.entry.type === "platform_instructions");
+            if (instructions.length !== 1) {
+              throw new ContextAuthorizationError(
+                "Twitch adapter platformContextEntries must include exactly one platform_instructions entry."
+              );
+            }
+            return instructions;
+          },
+          messageId
+        )
+      : [];
+    const validatedLegacyInstructions = platformInstructions !== undefined
+      ? validateAdapterInstructions(platformInstructions)
+      : undefined;
+    twitchPlatformInstructions = withContextFailureLog(
+      "twitch.rpc",
+      platformContextEntries,
+      () => resolvePlatformInstructions(validatedPlatformEntries, validatedLegacyInstructions),
+      messageId
+    );
+    if (!twitchPlatformInstructions) {
+      throw new Error(
+        "Twitch adapter returned no platform instructions. Configure the instructions key in TWITCH_CONFIG (docs/CONFIGURATION.md)."
+      );
+    }
+    rpcMethod = platformContextEntries !== undefined
+      ? "rpc_platform_context"
+      : "rpc_platform_instructions";
+  } else {
+    const twitchInstructionEntries = await collectValidatedContext(
+      [createTwitchInstructionsProvider(env, messageId)],
+      undefined,
+      { messageId }
+    );
+    twitchPlatformInstructions = twitchInstructionEntries[0]?.entry.content;
+    const twitchRpc = getTwitchService<{ getContextEntries?: unknown }>(env);
+    rpcMethod = typeof twitchRpc?.getContextEntries === "function"
+      ? "getContextEntries"
+      : "getBrainInstructions";
+  }
+
   const coreEntries = await collectValidatedContext(
     [createCorePersonaProvider(env)],
     undefined,
@@ -482,7 +547,6 @@ export async function assembleTwitchReplyRequest(
     defaultLanguage
   });
 
-  const twitchPlatformInstructions = twitchInstructionEntries[0]?.entry.content;
   const corePersona = coreEntries[0]?.entry.content;
   if (!twitchPlatformInstructions || !corePersona) {
     const error = new ContextAuthorizationError("Missing required context entries for Twitch reply assembly.");
@@ -497,14 +561,11 @@ export async function assembleTwitchReplyRequest(
 
   const conversationHistoryText = historyEntries[0]?.entry.content ?? "";
   const languageInstructions = rawLanguageEntries[0]?.content ?? "";
-  const twitchRpc = getTwitchService<{ getContextEntries?: unknown }>(env);
 
   // Lengths and counts only; never log context content.
   logBotEvent("context_assembled", {
     messageId,
-    rpcMethod: typeof twitchRpc?.getContextEntries === "function"
-      ? "getContextEntries"
-      : "getBrainInstructions",
+    rpcMethod,
     twitchInstructionsLength: twitchPlatformInstructions.length,
     corePersonaLength: corePersona.length,
     historyLength: conversationHistoryText.length,

@@ -1,4 +1,5 @@
 import {
+  assertBrainEnvironment,
   assertLegacyTwitchQueueEnvironment,
   ConfigurationError,
   getConfigKv,
@@ -6,6 +7,7 @@ import {
   getTwitchService,
   getTwitchServiceBindingName,
   normalizeBotLogin,
+  normalizeOptionalBotLogin,
   readDefaultLanguage,
   readLanguageAdaptationConfig,
   readModuleSelection
@@ -64,6 +66,14 @@ export interface DiagnosticStep {
   readonly durationMs?: number;
 }
 
+export interface DiagnoseTwitchReplyRpcInput {
+  readonly message: unknown;
+  readonly botLogin?: string;
+  readonly platformContextEntries?: unknown;
+  readonly platformInstructions?: string;
+  readonly skipDelivery?: boolean;
+}
+
 export interface BrainTwitchReplyDiagnostic {
   readonly ok: boolean;
   readonly failedStage: string | null;
@@ -72,6 +82,7 @@ export interface BrainTwitchReplyDiagnostic {
   readonly replyText: string | null;
   readonly model: string | null;
   readonly delivered: boolean;
+  readonly readyForDelivery?: boolean;
   readonly duplicate?: boolean;
   readonly twitchMessageId: string | null;
   readonly botLogin: string | null;
@@ -155,7 +166,7 @@ export async function getBrainHealthDiagnostics(
 
   let botLogin: string | null = null;
   try {
-    botLogin = normalizeBotLogin(env.BOT_LOGIN);
+    botLogin = normalizeOptionalBotLogin(env.BOT_LOGIN);
   } catch {
     botLogin = null;
   }
@@ -170,13 +181,15 @@ export async function getBrainHealthDiagnostics(
   // 1. Brain configuration, secrets & bindings
   let envValid = false;
   try {
-    assertLegacyTwitchQueueEnvironment(env);
+    assertBrainEnvironment(env);
     envValid = true;
     checks.push({
       id: "brain_env",
       label: "Brain Configuration & Secrets",
       status: "ok",
-      summary: `Configured for @${botLogin} (default language: ${defaultLanguage}).`
+      summary: botLogin
+        ? `Configured for @${botLogin} (default language: ${defaultLanguage}).`
+        : `Configured (default language: ${defaultLanguage}).`
     });
   } catch (error) {
     if (error instanceof ConfigurationError) {
@@ -577,10 +590,16 @@ function classifyContextFailure(error: unknown, twitchBinding: string): { reason
 
 /**
  * Private RPC for the /admin Debug UI.
- * Runs the full synchronous Twitch reply pipeline (config -> mention gate -> rate limit ->
- * context & persona assembly -> Gemini generation -> live Twitch chat delivery via TWITCH_SERVICE)
- * without polluting chat_messages memory or mutating viewer_language_state, returning step-by-step
- * diagnostics explaining why the bot succeeded or failed to respond.
+ * Runs the synchronous Twitch reply pipeline (config -> mention gate -> rate limit ->
+ * context & persona assembly -> Gemini generation -> optional delivery) without
+ * polluting chat_messages memory or mutating viewer_language_state.
+ *
+ * Accepts either:
+ * - One-way RPC envelope (`{ message, botLogin, platformContextEntries, skipDelivery: true }`):
+ *   requires no Brain -> Twitch service binding and returns `readyForDelivery: true`
+ *   so Twitch performs live chat delivery locally.
+ * - Legacy direct `NormalizedMessage` payload: preserves backward compatibility
+ *   via `TWITCH_SERVICE` / `MICHANBOT_TWITCH` during rolling upgrades.
  */
 export async function diagnoseTwitchReply(
   rawInput: unknown,
@@ -593,9 +612,22 @@ export async function diagnoseTwitchReply(
   const modelAttempts: GeminiDiagnosticAttempt[] = [];
   const twitchBinding = getTwitchServiceBindingName(env);
 
+  const isEnvelope = Boolean(
+    rawInput &&
+    typeof rawInput === "object" &&
+    "message" in (rawInput as Record<string, unknown>)
+  );
+  const envelope = isEnvelope ? rawInput as DiagnoseTwitchReplyRpcInput : null;
+  const messagePayload = envelope ? envelope.message : rawInput;
+  const skipDelivery = envelope ? envelope.skipDelivery !== false : false;
+  const rawBotLogin =
+    envelope && typeof envelope.botLogin === "string" && envelope.botLogin.trim()
+      ? envelope.botLogin
+      : env.BOT_LOGIN;
+
   let botLogin: string | null = null;
   try {
-    botLogin = normalizeBotLogin(env.BOT_LOGIN);
+    botLogin = normalizeBotLogin(rawBotLogin);
   } catch {
     botLogin = null;
   }
@@ -623,14 +655,23 @@ export async function diagnoseTwitchReply(
   // Step 1: Brain configuration & bindings
   const step1Start = nowFn();
   let memory;
+  let effectiveBotLogin: string;
   try {
-    assertLegacyTwitchQueueEnvironment(env);
+    if (isEnvelope && skipDelivery) {
+      assertBrainEnvironment(env);
+      effectiveBotLogin = normalizeBotLogin(rawBotLogin);
+      botLogin = effectiveBotLogin;
+    } else {
+      assertLegacyTwitchQueueEnvironment(env);
+      effectiveBotLogin = normalizeBotLogin(rawBotLogin);
+      botLogin = effectiveBotLogin;
+    }
     memory = createMemoryModule(env);
     steps.push({
       id: "brain_config",
       label: "Brain Configuration & Bindings",
       status: "ok",
-      summary: `Brain is configured for @${botLogin}.`,
+      summary: `Brain is configured for @${effectiveBotLogin}.`,
       durationMs: Math.max(0, nowFn() - step1Start)
     });
   } catch (error) {
@@ -651,11 +692,11 @@ export async function diagnoseTwitchReply(
     return finishFailure("brain_config", details.summary, details.fix);
   }
 
-  // Step 2: Message validation & mention gate (same rules as queue.ts)
+  // Step 2: Message validation & mention gate (same rules as queue/twitch-rpc)
   const step2Start = nowFn();
   let input: NormalizedMessage;
   try {
-    input = normalizeMessage(rawInput);
+    input = normalizeMessage(messagePayload);
     delete input.languageAdaptation;
   } catch (error) {
     const reason = `Invalid test message payload (${safeErrorMessage(error)}).`;
@@ -688,7 +729,7 @@ export async function diagnoseTwitchReply(
   const isAdapterEvent = Boolean(input.redemption) || Boolean(input.follow);
   if (!isAdapterEvent && input.text.trim().startsWith("!")) {
     const reason = "Message starts with \"!\", so Brain intentionally ignores it (to avoid replying to commands meant for other bots).";
-    const fix = `Remove the leading "!" and mention @${botLogin} instead.`;
+    const fix = `Remove the leading "!" and mention @${effectiveBotLogin} instead.`;
     steps.push({
       id: "mention_gate",
       label: "Message & Mention Gate",
@@ -700,14 +741,14 @@ export async function diagnoseTwitchReply(
     return finishFailure("mention_gate", reason, fix);
   }
 
-  if (!isAdapterEvent && !isTwitchMention(input.text, env.BOT_LOGIN)) {
+  if (!isAdapterEvent && !isTwitchMention(input.text, effectiveBotLogin)) {
     const otherMention = input.text.match(/@([a-z0-9_]{1,25})(?![a-z0-9_])/i);
     const reason = otherMention
-      ? `Message mentioned @${otherMention[1]}, but Brain's BOT_LOGIN is set to @${botLogin} — so Brain silently ignores it as ordinary chat.`
-      : `Message did not mention @${botLogin}, so Brain ignores it as ordinary chat.`;
+      ? `Message mentioned @${otherMention[1]}, but the configured bot handle is @${effectiveBotLogin} — so Brain silently ignores it as ordinary chat.`
+      : `Message did not mention @${effectiveBotLogin}, so Brain ignores it as ordinary chat.`;
     const fix = otherMention
-      ? `Update BOT_LOGIN in your Brain Worker to "${otherMention[1].toLowerCase()}" (or update Bot Username in Core) so both Workers match.`
-      : `Include @${botLogin} in the chat message to trigger a reply.`;
+      ? `Include @${effectiveBotLogin} in the test message (or update Bot Username in Core so it matches).`
+      : `Include @${effectiveBotLogin} in the chat message to trigger a reply.`;
     steps.push({
       id: "mention_gate",
       label: "Message & Mention Gate",
@@ -723,7 +764,7 @@ export async function diagnoseTwitchReply(
     id: "mention_gate",
     label: "Message & Mention Gate",
     status: "ok",
-    summary: `Matched @${botLogin} mention trigger.`,
+    summary: `Matched @${effectiveBotLogin} mention trigger.`,
     durationMs: Math.max(0, nowFn() - step2Start)
   });
 
@@ -758,7 +799,7 @@ export async function diagnoseTwitchReply(
     durationMs: Math.max(0, nowFn() - step3Start)
   });
 
-  // Step 4: Context & personality assembly (includes Brain -> Twitch instructions RPC + Brain KV persona)
+  // Step 4: Context & personality assembly
   const step4Start = nowFn();
   let requestBody: string;
   let enrichedInput: NormalizedMessage;
@@ -786,7 +827,7 @@ export async function diagnoseTwitchReply(
         text: languageInputText,
         context,
         reply: input.reply,
-        botLogin: env.BOT_LOGIN,
+        botLogin: effectiveBotLogin,
         explicitLanguage: input.replyLanguage,
         username: input.username,
         userHistory: userLanguageHistory,
@@ -811,7 +852,7 @@ export async function diagnoseTwitchReply(
         languageInputText,
         context,
         input.reply,
-        env.BOT_LOGIN,
+        effectiveBotLogin,
         {
           explicitLanguage: input.replyLanguage,
           username: input.username,
@@ -833,8 +874,10 @@ export async function diagnoseTwitchReply(
     const payload = await assembleTwitchReplyRequest({
       env,
       input: enrichedInput,
-      botLogin: env.BOT_LOGIN,
-      defaultLanguage: readDefaultLanguage(env)
+      botLogin: effectiveBotLogin,
+      defaultLanguage: readDefaultLanguage(env),
+      platformContextEntries: envelope?.platformContextEntries,
+      platformInstructions: envelope?.platformInstructions
     });
     requestBody = JSON.stringify(payload);
 
@@ -897,7 +940,25 @@ export async function diagnoseTwitchReply(
     return finishFailure("gemini_generation", details.reason, details.fix);
   }
 
-  // Step 6: Live Twitch chat delivery (Brain -> Twitch deliverReply RPC -> Twitch Helix)
+  // One-way mode: return generated reply so Twitch delivers locally without Brain -> Twitch callback.
+  if (skipDelivery) {
+    return {
+      ok: true,
+      failedStage: null,
+      reason: `Generated reply with ${generated.model} (ready for Twitch chat delivery).`,
+      replyText: generated.text,
+      model: generated.model,
+      delivered: false,
+      readyForDelivery: true,
+      twitchMessageId: null,
+      botLogin: effectiveBotLogin,
+      totalDurationMs: Math.max(0, nowFn() - startedAt),
+      modelAttempts,
+      steps
+    };
+  }
+
+  // Step 6 (legacy mode): Live Twitch chat delivery via TWITCH_SERVICE / MICHANBOT_TWITCH
   const step6Start = nowFn();
   try {
     const twitch = getTwitchService<TwitchServiceBinding>(env);
@@ -936,7 +997,7 @@ export async function diagnoseTwitchReply(
       delivered: true,
       duplicate: Boolean(delivery.duplicate),
       twitchMessageId: typeof delivery.twitchMessageId === "string" ? delivery.twitchMessageId : null,
-      botLogin,
+      botLogin: effectiveBotLogin,
       totalDurationMs: Math.max(0, nowFn() - startedAt),
       modelAttempts,
       steps

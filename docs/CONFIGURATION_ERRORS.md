@@ -2,17 +2,17 @@
 
 The Brain Worker is **not ready** if a required variable, secret, Cloudflare binding, or shared persona KV value is missing. It must fail with a clear setup instruction; it must not silently select a default model, personality, module, account, or credentials.
 
-This document describes the **current transitional Brain Worker**, which still consumes the private Twitch reply Queue.
+This document describes how standalone `michanbot-brain` diagnoses missing configuration in the one-way `Twitch → Brain` architecture *(while noting optional legacy Queue-consumer fields retained for rolling cutovers)*.
 
 **Configuration files:** In the CLI workflow, run `npm run setup` to create a local, git-ignored `wrangler.jsonc` from `wrangler.example.jsonc`, replace all placeholders, and use `npm run deploy` to enforce the preflight guard (see [docs/SETUP_GUIDE.md](SETUP_GUIDE.md)). In the browser workflow, edit `wrangler.jsonc` inside your own **private** GitHub repository (see [docs/setup/02-cloudflare-resources.md](setup/02-cloudflare-resources.md)).
 
 ## Step 1: Verify readiness
 
-Brain is an internal Queue and Service-Binding RPC Worker (`"workers_dev": false` in `wrangler.example.jsonc`). It does not expose configuration issue lists or chat memory over HTTP.
+Brain is an internal Service-Binding RPC Worker (`"workers_dev": false` in `wrangler.example.jsonc`). It does not expose configuration issue lists or chat memory over HTTP.
 
 If `fetch()` is called on `/`, it performs a structural configuration check only (never proving live Gemini/Twitch connectivity) and returns HTTP **200** `{"status":"online","service":"michanbot-brain","readiness":"configuration"}` or HTTP **503** `{"status":"unavailable","service":"michanbot-brain","readiness":"configuration"}` without reading KV or listing missing setting names.
 
-When a Queue message, scheduled cleanup, or generation RPC runs against an incomplete configuration, Brain fails closed and logs actionable repair instructions to Worker logs (`npx wrangler tail`) without ever logging secret values or prompt contents.
+When an RPC call (`processTwitchMessage`, `diagnoseTwitchReply`, `generateText`, Discord contextual RPCs) or scheduled cleanup runs against an incomplete configuration, Brain fails closed and logs actionable repair instructions to Worker logs (`npx wrangler tail`) without ever logging secret values or prompt contents.
 
 ## Step 2: Fix the reported issue
 
@@ -21,7 +21,7 @@ Run the commands in your `michanbot-brain` checkout directory, using the correct
 | Missing/invalid item | Fix |
 | --- | --- |
 | `GEMINI_API_KEY` | Deploy Brain first, then run `npx wrangler secret put GEMINI_API_KEY` |
-| `BOT_LOGIN` | Set `vars.BOT_LOGIN` in `wrangler.jsonc` to your Twitch Bot Account's lowercase handle (1–25 letters, digits, or underscores) matching `michanbot-twitch` (`/setup`, `/admin`, or `TWITCH_BOT_LOGIN`) |
+| `BOT_LOGIN` *(legacy queue only)* | Optional for standalone Brain (`michanbot-twitch` passes `botLogin` per RPC call); if set in `vars`, must be a valid 1–25 char lowercase Twitch handle |
 | `GEMINI_MODEL` | Set `vars.GEMINI_MODEL` to a model your Gemini account can use in `wrangler.jsonc` |
 | `GEMINI_FALLBACK_MODEL` | Set `vars.GEMINI_FALLBACK_MODEL` explicitly (may equal the primary model) |
 | `MODULE_MEMORY` / `MODULE_MEMORY_CLEANUP` | Set each to `d1` or `disabled` in `wrangler.jsonc` `vars` (no silent runtime defaults) |
@@ -36,7 +36,7 @@ Run the commands in your `michanbot-brain` checkout directory, using the correct
 | `LANGUAGE_ADAPTATION_COLD_START_INTRO_ENABLED` *(optional)* | Omit (defaults to `"true"`) or set to `"true"` / `"false"` |
 | `BRAIN_CONFIG` | Configure `kv_namespaces` binding (`BRAIN_CONFIG`; legacy `MICHANBOT_CONFIG` also accepted) and provision the KV namespace |
 | `CHAT_MEMORY_DB` | Configure `d1_databases` with your database; apply migrations (`npx wrangler d1 migrations apply CHAT_MEMORY_DB --remote`) or let Brain auto-create tables on first use |
-| `TWITCH_SERVICE` | Configure `services` binding (`TWITCH_SERVICE`; legacy `MICHANBOT_TWITCH` also accepted) to your Twitch Worker implementing `deliverReply()`, `getContextEntries()` / `getBrainInstructions()`, and `getViewerBroadcastLanguage()` |
+| `TWITCH_SERVICE` *(legacy queue only)* | Not required for standalone one-way `Twitch → Brain` deployments; only validated when Brain's legacy Queue consumer is used (`TWITCH_SERVICE` or legacy `MICHANBOT_TWITCH`) |
 | `USER_RATE_LIMITER` / `CHANNEL_RATE_LIMITER` *(optional)* | Optional `ratelimits` bindings in `wrangler.jsonc`; if configured, must expose `.limit()` |
 | `BRAIN_CONFIG:gemini:persona:core` | Upload a platform-neutral core persona into `BRAIN_CONFIG` KV |
 

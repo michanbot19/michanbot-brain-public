@@ -18,8 +18,7 @@ For all limits and quotas, retrieve from the product's `/platform/limits/` page.
 | `npm test` | Run unit tests offline without private configs or credentials |
 | `npm run dev` | Guarded local development using `wrangler.jsonc` |
 | `npm run deploy:check` | Validate `wrangler.jsonc` and dry-run build |
-| `npm run deploy:bootstrap` | Guarded first-install bootstrap deploy for a brand-new Worker only (omits `services`/`queues`/`triggers`, rebases relative paths, and refuses existing Workers or tracked `wrangler.jsonc`) |
-| `npm run deploy` | Guarded production deployment using `wrangler.jsonc` |
+| `npm run deploy` | Guarded single-pass standalone deployment using `wrangler.jsonc` |
 
 Run `npm run typecheck` after changing `wrangler.example.jsonc` bindings. In public clones and CLI workflows, keep your populated `wrangler.jsonc` local (git-ignored). In private repositories deployed via Cloudflare Workers Builds, keep non-secret `wrangler.jsonc` private and never commit secrets or deploy the unmodified `wrangler.example.jsonc` template.
 

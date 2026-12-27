@@ -56,7 +56,7 @@ export function checkPrivateConfig(directory = process.cwd(), configPath = null)
   if (!existsSync(filename)) {
     return {
       ok: false,
-      reason: "Missing local wrangler.jsonc. Run 'npm run setup' (or copy wrangler.example.jsonc to wrangler.jsonc), replace all example resource IDs/targets, and set explicit BOT_LOGIN and Gemini model vars. See docs/SETUP_GUIDE.md."
+      reason: "Missing local wrangler.jsonc. Run 'npm run setup' (or copy wrangler.example.jsonc to wrangler.jsonc), replace all example resource IDs/targets, and set explicit Gemini model vars. See docs/SETUP_GUIDE.md."
     };
   }
 
@@ -66,7 +66,7 @@ export function checkPrivateConfig(directory = process.cwd(), configPath = null)
   ) {
     return {
       ok: false,
-      reason: "Local wrangler.jsonc contains example placeholders. Replace every placeholder (including name, database_name, database_id, KV id, queue, service, BOT_LOGIN, and Gemini models) with resources belonging to your Cloudflare account. Do not deploy the public example. See docs/SETUP_GUIDE.md."
+      reason: "Local wrangler.jsonc contains example placeholders. Replace every placeholder (including name, database_name, database_id, KV id, and Gemini models) with resources belonging to your Cloudflare account. Do not deploy the public example. See docs/SETUP_GUIDE.md."
     };
   }
 

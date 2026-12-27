@@ -1,6 +1,6 @@
 # Brain memory & module architecture
 
-Brain's Twitch Queue consumer validates normalized messages, loads short-term D1 memory (when enabled), fetches platform context from `michanbot-twitch` over the private service binding, calls Gemini with quota-aware model fallback, and delivers replies via `TWITCH_SERVICE.deliverReply()` *(legacy `MICHANBOT_TWITCH` binding also supported)*. Message deduplication is owned by `michanbot-twitch` (in D1 `twitch_message_dedup`).
+In the one-way `Twitch → Brain` architecture, `michanbot-twitch` owns Cloudflare Queue production/consumption and calls Brain's private `processTwitchMessage()` and `finalizeTwitchDelivery()` RPCs over a Service Binding. Brain validates normalized messages, manages short-term D1 memory (when enabled), runs language detection/adaptation, calls Gemini with quota-aware model fallback, and returns the generated reply (or retry/drop decision) for `michanbot-twitch` to deliver locally. *(Brain's legacy `queue()` consumer remains temporarily available for rolling production cutovers.)* Message deduplication is owned by `michanbot-twitch` (in D1 `twitch_message_dedup`).
 
 ## Module configuration
 
