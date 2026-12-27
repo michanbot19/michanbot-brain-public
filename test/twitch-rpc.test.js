@@ -45,7 +45,7 @@ function createMockKv(initial = {}) {
   };
 }
 
-/** Standalone Brain env: NO TWITCH_SERVICE, NO MICHANBOT_TWITCH, NO BOT_LOGIN! */
+/** Standalone Brain env: NO TWITCH_SERVICE, NO BOT_LOGIN! */
 function createStandaloneBrainEnv(overrides = {}) {
   return {
     GEMINI_API_KEY: "test-api-key",

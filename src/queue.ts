@@ -99,8 +99,6 @@ export interface BrainQueueEnvironment extends MemoryEnvironment, ReplyEnvironme
   readonly BOT_LOGIN?: string;
   readonly CHAT_MEMORY_DB?: ViewerStateDatabase;
   readonly TWITCH_SERVICE?: TwitchServiceBinding;
-  /** Legacy alias retained for backward compatibility with existing deployments. */
-  readonly MICHANBOT_TWITCH?: TwitchServiceBinding;
 }
 
 export interface ProcessQueuedMessageOptions {

@@ -212,7 +212,7 @@ export async function getBrainHealthDiagnostics(
     }
   }
 
-  // 2. Core personality in Brain config KV (BRAIN_CONFIG or legacy MICHANBOT_CONFIG)
+  // 2. Core personality in Brain config KV (BRAIN_CONFIG)
   const configKv = getConfigKv(env);
   const configKvBinding = getConfigKvBindingName(env);
   if (!configKv) {
@@ -599,7 +599,7 @@ function classifyContextFailure(error: unknown, twitchBinding: string): { reason
  *   requires no Brain -> Twitch service binding and returns `readyForDelivery: true`
  *   so Twitch performs live chat delivery locally.
  * - Legacy direct `NormalizedMessage` payload: preserves backward compatibility
- *   via `TWITCH_SERVICE` / `MICHANBOT_TWITCH` during rolling upgrades.
+ *   via `TWITCH_SERVICE` during rolling upgrades.
  */
 export async function diagnoseTwitchReply(
   rawInput: unknown,
@@ -958,7 +958,7 @@ export async function diagnoseTwitchReply(
     };
   }
 
-  // Step 6 (legacy mode): Live Twitch chat delivery via TWITCH_SERVICE / MICHANBOT_TWITCH
+  // Step 6 (legacy mode): Live Twitch chat delivery via TWITCH_SERVICE
   const step6Start = nowFn();
   try {
     const twitch = getTwitchService<TwitchServiceBinding>(env);

@@ -85,7 +85,7 @@ export const BRAIN_LANGUAGE_POLICY: ContextEntryPolicy = Object.freeze({
   allowedTypes: Object.freeze(["viewer_language"] as const)
 });
 
-/** Twitch on-demand RPC (`TWITCH_SERVICE.getContextEntries` / `getBrainInstructions`; legacy `MICHANBOT_TWITCH` also supported). */
+/** Twitch on-demand RPC (`TWITCH_SERVICE.getContextEntries` / `getBrainInstructions`). */
 export const TWITCH_RPC_INSTRUCTIONS_POLICY: ContextEntryPolicy = Object.freeze({
   authorizedSource: "twitch",
   allowedTypes: Object.freeze(["platform_instructions"] as const)

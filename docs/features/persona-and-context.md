@@ -7,7 +7,7 @@ Brain assembles every Gemini prompt from strictly separated trust tiers so your 
 ## How it works
 
 1. **Two-layer persona:**
-   - **Core Persona (`BRAIN_CONFIG` KV key `gemini:persona:core`; legacy `MICHANBOT_CONFIG` binding also supported):** Platform-agnostic character identity, tone, values, and safety rules.
+   - **Core Persona (`BRAIN_CONFIG` KV key `gemini:persona:core`):** Platform-agnostic character identity, tone, values, and safety rules.
    - **Platform Instructions (supplied by the calling adapter):** Trusted platform-specific rules—for Twitch, this includes your `/admin → Core` instructions, verified live/offline/unknown stream status, and optionally the verified usable emote list.
 2. **Context assembly & trust boundaries:**
    - Trusted metadata (broadcaster handle, author role—broadcaster vs. viewer, Shared Chat origin, configured reward/follow directive, verified emote meanings) is placed in labeled sections.
@@ -22,7 +22,7 @@ Brain assembles every Gemini prompt from strictly separated trust tiers so your 
 
 | Setting | Default / Limit | Description |
 | --- | --- | --- |
-| `BRAIN_CONFIG["gemini:persona:core"]` | Required (no default) | Core character instructions *(legacy `MICHANBOT_CONFIG` binding also accepted)* |
+| `BRAIN_CONFIG["gemini:persona:core"]` | Required (no default) | Core character instructions |
 | Adapter `platformInstructions` | Required, max **12,000 chars** | Platform instructions including adapter context block |
 | Reply length limit | **250 chars** (**350** for cold-start intro) | Outbound character cap before Twitch delivery |
 

@@ -30,7 +30,7 @@ Rate-limited requests are acknowledged and silently skipped.
 | `GEMINI_MODEL` / `GEMINI_FALLBACK_MODEL` | Required | Primary and backup Gemini model IDs |
 | `USER_RATE_LIMITER` | `10` per `60s` (`wrangler.example.jsonc`) | Per-user generation cap |
 | `CHANNEL_RATE_LIMITER` | `30` per `60s` (`wrangler.example.jsonc`) | Per-channel generation cap |
-| `MODULE_MODEL_SELECTION` / `MODULE_QUOTA` | `"gemini-quota"` / `"gemini-kv"` | Quota-aware selection and KV pause store (`BRAIN_CONFIG` binding; legacy `MICHANBOT_CONFIG` also accepted) |
+| `MODULE_MODEL_SELECTION` / `MODULE_QUOTA` | `"gemini-quota"` / `"gemini-kv"` | Quota-aware selection and KV pause store (`BRAIN_CONFIG` binding) |
 
 ## Limitations & edge cases
 

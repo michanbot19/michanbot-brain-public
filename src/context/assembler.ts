@@ -104,7 +104,7 @@ export interface TwitchReplyAssemblyInput {
   /**
    * Trusted platform_instructions entry/entries passed directly over the
    * private Twitch → Brain Service Binding RPC (avoiding any Brain → Twitch callback).
-   * When omitted, falls back to the legacy TWITCH_SERVICE / MICHANBOT_TWITCH RPC.
+   * When omitted, falls back to the transitional TWITCH_SERVICE RPC.
    */
   readonly platformContextEntries?: unknown;
   readonly platformInstructions?: string;

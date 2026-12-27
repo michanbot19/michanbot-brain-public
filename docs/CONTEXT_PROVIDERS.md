@@ -80,7 +80,7 @@ Twitch, Discord, and Brain remain independently deployable. No simultaneous depl
 ### Compatibility matrix
 
 - **One-way Twitch + Standalone Brain (current default):** `michanbot-twitch` owns its Cloudflare Queue and passes trusted `platformContextEntries` directly on `processTwitchMessage()` / `diagnoseTwitchReply()` (with `platform_context` and `supplementary_context` on the queued message). Brain validates all `contextEntries` and never needs a reverse `TWITCH_SERVICE` binding.
-- **Legacy transitional cutovers:** Brain's legacy Queue consumer still supports pulling `getContextEntries()` / `getBrainInstructions()` from `TWITCH_SERVICE` (or `MICHANBOT_TWITCH`) and deduplicating against legacy fields until cutover completes.
+- **Legacy transitional cutovers:** Brain's legacy Queue consumer still supports pulling `getContextEntries()` / `getBrainInstructions()` from `TWITCH_SERVICE` and deduplicating against legacy fields until cutover completes.
 
 ### Recommended rolling deployment order
 

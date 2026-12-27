@@ -128,16 +128,6 @@ test("getBrainHealthDiagnostics reports healthy Brain without leaking secrets or
   assert.equal(serialized.includes("SECRET_CORE_PERSONA_TEXT"), false);
 });
 
-test("getBrainHealthDiagnostics supports legacy MICHANBOT_CONFIG binding when BRAIN_CONFIG is absent", async () => {
-  const env = createBrainEnv({
-    BRAIN_CONFIG: undefined,
-    MICHANBOT_CONFIG: createMockKv({ "gemini:persona:core": "Legacy persona text" })
-  });
-  const report = await getBrainHealthDiagnostics(env);
-  assert.equal(report.ok, true);
-  assert.ok(report.checks.every(c => c.status === "ok"));
-});
-
 test("getBrainHealthDiagnostics flags missing GEMINI_API_KEY, missing core persona, and daily quota pauses", async () => {
   const now = Date.now();
   const kv = createMockKv({
@@ -319,24 +309,6 @@ test("diagnoseTwitchReply explains Twitch chat delivery drop_reason and succeeds
     assert.equal(deliveredPayloads.length, 1);
     assert.equal(deliveredPayloads[0].text, "Hello streamer! Everything works!");
     assert.ok(ok.steps.every(s => s.status === "ok"));
-
-    // Legacy MICHANBOT_TWITCH service binding fallback end-to-end
-    const legacyDelivered = [];
-    const legacyEnv = createBrainEnv({
-      TWITCH_SERVICE: undefined,
-      MICHANBOT_TWITCH: {
-        async getBrainInstructions() { return "Legacy Twitch instructions"; },
-        async deliverReply(payload) {
-          legacyDelivered.push(payload);
-          return { delivered: true, duplicate: false, twitchMessageId: "legacy-sent-7" };
-        }
-      }
-    });
-    const legacyResult = await diagnoseTwitchReply(sampleTwitchMessage(), legacyEnv);
-    assert.equal(legacyResult.ok, true);
-    assert.equal(legacyResult.delivered, true);
-    assert.equal(legacyResult.twitchMessageId, "legacy-sent-7");
-    assert.equal(legacyDelivered.length, 1);
   } finally {
     globalThis.fetch = originalFetch;
   }

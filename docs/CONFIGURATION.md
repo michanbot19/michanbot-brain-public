@@ -11,7 +11,7 @@ MiChanBot Brain does not silently select model names, module implementations or 
 The shared Brain persona and Twitch-specific instructions live in separate resources. **Do not deploy while the old Twitch-specific `gemini:instructions` key is your only personality key.** Before deploying, provision the following KV value in `BRAIN_CONFIG`:
 
 - `gemini:persona:core` — **shared character identity, values, language policy, safety and interests**. Keep platform-specific claims (live stream status, screen watching, Twitch emotes) out of the core persona.
-- **Twitch-only instructions live in the Twitch adapter's `TWITCH_CONFIG` KV namespace** (under key `instructions`). In the one-way architecture, `michanbot-twitch` loads its own instructions locally and passes them directly over the private `processTwitchMessage()` / `diagnoseTwitchReply()` Service Binding RPC. *(Legacy Brain Queue deployments also continue falling back to `TWITCH_SERVICE` / `MICHANBOT_TWITCH` RPCs during rolling cutovers.)* No Twitch persona KV key is required in Brain.
+- **Twitch-only instructions live in the Twitch adapter's `TWITCH_CONFIG` KV namespace** (under key `instructions`). In the one-way architecture, `michanbot-twitch` loads its own instructions locally and passes them directly over the private `processTwitchMessage()` / `diagnoseTwitchReply()` Service Binding RPC. *(Legacy Brain Queue deployments also continue falling back to `TWITCH_SERVICE` RPCs during rolling cutovers.)* No Twitch persona KV key is required in Brain.
 
 A missing key is a configuration error. The deprecated `gemini:instructions` is **never read as a fallback**.
 
@@ -64,13 +64,13 @@ Brain auto-creates `viewer_language_state` on first use (or apply `migrations/00
 ## Bindings
 
 **Required bindings:**
-- `BRAIN_CONFIG`: KV namespace storing the platform-neutral core persona (`gemini:persona:core`) and Gemini quota pause markers. *(Legacy `MICHANBOT_CONFIG` binding remains supported as a backward-compatible fallback for existing deployments.)*
+- `BRAIN_CONFIG`: KV namespace storing the platform-neutral core persona (`gemini:persona:core`) and Gemini quota pause markers.
 - `CHAT_MEMORY_DB`: D1 database (checked unconditionally by `assertBrainEnvironment` for HTTP `/`, `processTwitchMessage`, and scheduled cleanup; `generateText` / Discord RPCs work without it).
 
 **Optional bindings:**
 - `USER_RATE_LIMITER`: Cloudflare Workers Rate Limiting binding (`ratelimits`) enforcing per-user generation cooldowns (for example 10 requests / 60s per `platform:channelId:userId`). If omitted, per-user rate limiting is skipped cleanly.
 - `CHANNEL_RATE_LIMITER`: Cloudflare Workers Rate Limiting binding (`ratelimits`) enforcing per-channel generation budgets (for example 30 requests / 60s per `platform:channelId`). If omitted, per-channel rate limiting is skipped cleanly.
-- `TWITCH_SERVICE` *(legacy transitional queue only)*: Not needed in the one-way `Twitch → Brain` architecture; retained (along with legacy `MICHANBOT_TWITCH`) only for existing deployments still consuming a Queue inside Brain during rolling cutovers.
+- `TWITCH_SERVICE` *(legacy transitional queue only)*: Not needed in the one-way `Twitch → Brain` architecture; retained only for transitional deployments still consuming a Queue inside Brain.
 
 ### Trusted platform instructions (additive RPC field)
 
