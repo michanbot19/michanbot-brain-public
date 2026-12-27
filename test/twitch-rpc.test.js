@@ -350,6 +350,204 @@ test("processTwitchMessage returns drop on rate limit & daily quota and retry on
   }
 });
 
+test("processTwitchMessage enforces user and channel rate limits on queue retries (attempt > 1)", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCalls = 0;
+  globalThis.fetch = async () => {
+    fetchCalls += 1;
+    return Response.json({
+      candidates: [{
+        finishReason: "STOP",
+        content: { parts: [{ text: "Should never be generated when rate-limited" }] }
+      }]
+    });
+  };
+
+  try {
+    // Attempt 1 failed before reaching Brain (e.g. Twitch context lookup failure);
+    // attempt 2 arrives at Brain and must still enforce USER_RATE_LIMITER.
+    let userLimitCalls = 0;
+    const userRateEnv = createStandaloneBrainEnv({
+      USER_RATE_LIMITER: {
+        async limit() {
+          userLimitCalls += 1;
+          return { success: false };
+        }
+      }
+    });
+    const retryAttempt2 = await processTwitchMessage({
+      message: sampleChatMessage({ messageId: "rl-retry-2" }),
+      botLogin: "custom_bot",
+      platformContextEntries: platformInstructionsEntry(),
+      attempt: 2
+    }, userRateEnv);
+    assert.equal(userLimitCalls, 1);
+    assert.equal(retryAttempt2.action, "drop");
+    assert.equal(retryAttempt2.reason, "user_rate_limited");
+    assert.equal(retryAttempt2.diagnosticFailure?.stage, "rate_limit");
+    assert.equal(retryAttempt2.diagnosticFailure?.retryable, false);
+
+    // Attempt 3 must still enforce CHANNEL_RATE_LIMITER as well.
+    let channelLimitCalls = 0;
+    const channelRateEnv = createStandaloneBrainEnv({
+      CHANNEL_RATE_LIMITER: {
+        async limit() {
+          channelLimitCalls += 1;
+          return { success: false };
+        }
+      }
+    });
+    const retryAttempt3 = await processTwitchMessage({
+      message: sampleChatMessage({ messageId: "rl-retry-3" }),
+      botLogin: "custom_bot",
+      platformContextEntries: platformInstructionsEntry(),
+      attempt: 3
+    }, channelRateEnv);
+    assert.equal(channelLimitCalls, 1);
+    assert.equal(retryAttempt3.action, "drop");
+    assert.equal(retryAttempt3.reason, "channel_rate_limited");
+    assert.equal(retryAttempt3.diagnosticFailure?.stage, "rate_limit");
+
+    // Arbitrary skipRateLimit without a broadcast-language continuation must NOT bypass rate limits.
+    const spoofedNoLookup = await processTwitchMessage({
+      message: sampleChatMessage({ messageId: "rl-spoof-1" }),
+      botLogin: "custom_bot",
+      platformContextEntries: platformInstructionsEntry(),
+      attempt: 2,
+      skipRateLimit: true
+    }, createStandaloneBrainEnv({
+      LANGUAGE_ADAPTATION_ENABLED: "true",
+      LANGUAGE_ADAPTATION_BROADCAST_LOOKUP_ENABLED: "true",
+      USER_RATE_LIMITER: { async limit() { return { success: false }; } }
+    }));
+    assert.equal(spoofedNoLookup.action, "drop");
+    assert.equal(spoofedNoLookup.reason, "user_rate_limited");
+
+    // skipRateLimit with broadcastLanguageLookup when adaptation is disabled must NOT bypass rate limits.
+    const spoofedDisabled = await processTwitchMessage({
+      message: sampleChatMessage({ messageId: "rl-spoof-2" }),
+      botLogin: "custom_bot",
+      platformContextEntries: platformInstructionsEntry(),
+      attempt: 2,
+      broadcastLanguageLookup: { ok: false, broadcasterLanguage: null, status: 500, reason: "error" },
+      skipRateLimit: true
+    }, createStandaloneBrainEnv({
+      LANGUAGE_ADAPTATION_ENABLED: "false",
+      USER_RATE_LIMITER: { async limit() { return { success: false }; } }
+    }));
+    assert.equal(spoofedDisabled.action, "drop");
+    assert.equal(spoofedDisabled.reason, "user_rate_limited");
+
+    assert.equal(fetchCalls, 0, "Gemini must never be called for rate-limited retries");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("processTwitchMessage enforces rate limits once across broadcast-language continuation on both initial and retried attempts", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCalls = 0;
+  globalThis.fetch = async () => {
+    fetchCalls += 1;
+    return Response.json({
+      candidates: [{
+        finishReason: "STOP",
+        content: { parts: [{ text: "こんにちは！" }] }
+      }]
+    });
+  };
+
+  try {
+    // 1. Rate-limited retry with language adaptation enabled drops BEFORE requesting broadcast lookup.
+    let blockedLimitCalls = 0;
+    const blockedEnv = createStandaloneBrainEnv({
+      LANGUAGE_ADAPTATION_ENABLED: "true",
+      LANGUAGE_ADAPTATION_BROADCAST_LOOKUP_ENABLED: "true",
+      USER_RATE_LIMITER: {
+        async limit() {
+          blockedLimitCalls += 1;
+          return { success: false };
+        }
+      }
+    });
+    const blockedResult = await processTwitchMessage({
+      message: sampleChatMessage({
+        messageId: "adapt-rl-blocked",
+        userId: "91001",
+        username: "viewer_blocked",
+        text: "@custom_bot :)",
+        languageText: "@custom_bot :)"
+      }),
+      botLogin: "custom_bot",
+      platformContextEntries: platformInstructionsEntry(),
+      attempt: 2
+    }, blockedEnv);
+    assert.equal(blockedLimitCalls, 1);
+    assert.equal(blockedResult.action, "drop");
+    assert.equal(blockedResult.reason, "user_rate_limited");
+    assert.equal(fetchCalls, 0);
+
+    // 2. Allowed retry (attempt: 2) enforces rate limit ONCE on step 1, then preserves the
+    //    rate-limit exception on the same-attempt broadcast-language continuation (step 2).
+    let userLimitCalls = 0;
+    let channelLimitCalls = 0;
+    const allowedEnv = createStandaloneBrainEnv({
+      LANGUAGE_ADAPTATION_ENABLED: "true",
+      LANGUAGE_ADAPTATION_BROADCAST_LOOKUP_ENABLED: "true",
+      USER_RATE_LIMITER: {
+        async limit() {
+          userLimitCalls += 1;
+          // Allow only 1 token so a duplicate charge on continuation would fail.
+          return { success: userLimitCalls === 1 };
+        }
+      },
+      CHANNEL_RATE_LIMITER: {
+        async limit() {
+          channelLimitCalls += 1;
+          return { success: channelLimitCalls === 1 };
+        }
+      }
+    });
+    const now = 1_700_000_000_000;
+    const msg = sampleChatMessage({
+      messageId: "adapt-rl-retry-ok",
+      userId: "91002",
+      username: "viewer_allowed",
+      text: "@custom_bot :)",
+      languageText: "@custom_bot :)"
+    });
+
+    const step1 = await processTwitchMessage({
+      message: msg,
+      botLogin: "custom_bot",
+      platformContextEntries: platformInstructionsEntry(),
+      attempt: 2
+    }, allowedEnv, { now: () => now });
+    assert.deepEqual(step1, {
+      action: "need_broadcast_language",
+      userId: "91002"
+    });
+    assert.equal(userLimitCalls, 1);
+    assert.equal(channelLimitCalls, 1);
+
+    const step2 = await processTwitchMessage({
+      message: msg,
+      botLogin: "custom_bot",
+      platformContextEntries: platformInstructionsEntry(),
+      attempt: 2,
+      broadcastLanguageLookup: { ok: true, broadcasterLanguage: "ja", status: 200, reason: "ok" },
+      skipMemoryWrite: true,
+      skipRateLimit: true
+    }, allowedEnv, { now: () => now + 50 });
+    assert.equal(step2.action, "reply");
+    assert.equal(userLimitCalls, 1, "Continuation must not double-charge USER_RATE_LIMITER");
+    assert.equal(channelLimitCalls, 1, "Continuation must not double-charge CHANNEL_RATE_LIMITER");
+    assert.equal(fetchCalls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("diagnoseTwitchReply one-way envelope generates reply without TWITCH_SERVICE or env.BOT_LOGIN", async () => {
   const env = createStandaloneBrainEnv();
   const originalFetch = globalThis.fetch;

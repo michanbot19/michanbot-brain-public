@@ -45,7 +45,7 @@ Designed for international streams where viewers may first interact without writ
 | `LANGUAGE_ADAPTATION_BROADCAST_CACHE_TTL_SECONDS` | `"604800"` (7 days) | Cache TTL in seconds (minimum `60`) |
 | `LANGUAGE_ADAPTATION_COLD_START_INTRO_ENABLED` | `"true"` | Include one-time bridge invitation on unconfirmed cold starts |
 
-> Enabling Language Adaptation requires applying `migrations/0002_viewer_language_state.sql` and deploying a paired `michanbot-twitch` with `getViewerBroadcastLanguage()`.
+> Brain automatically creates `viewer_language_state` on first D1 use (and `migrations/0002_viewer_language_state.sql` remains available for CLI workflows). In the one-way `Twitch → Brain` flow, `michanbot-twitch` performs the `broadcaster_language` lookup locally when Brain requests it *(legacy Brain-owned Queue deployments use `getViewerBroadcastLanguage()`)*.
 
 ## Limitations & edge cases
 

@@ -8,7 +8,7 @@ Each service owns production of its domain-specific context while Brain owns val
 
 | Service | Owned Context | Production Mechanism |
 | --- | --- | --- |
-| `michanbot-twitch` | Twitch instructions + verified stream status (`platform_instructions`), broadcaster channel & Shared Chat context (`platform_context`), matched channel emotes (`supplementary_context`), break reminder live instructions (`platform_instructions`) | On-demand private RPC (`getContextEntries()` / legacy `getBrainInstructions()`) and request-provided `contextEntries` on Queue messages and `generateText` |
+| `michanbot-twitch` | Twitch instructions + verified stream status (`platform_instructions`), broadcaster channel & Shared Chat context (`platform_context`), matched channel emotes (`supplementary_context`), break reminder live instructions (`platform_instructions`) | Trusted `platformContextEntries` passed on `processTwitchMessage()` / `diagnoseTwitchReply()`, request-provided `contextEntries` on Queue messages and `generateText` *(legacy pull RPCs `getContextEntries()` / `getBrainInstructions()` retained only for rolling cutovers)* |
 | `michanbot-discord` | Discord instructions (`platform_instructions`), native reply parent availability (`event_context`), bounded on-demand REST history (`conversation_history`) | Request-provided `contextEntries` on `generateText` / `startContextualReply` and on-demand `conversation_history` on `finishContextualReply` |
 | `michanbot-brain` | Core personality (`brain.persona` KV), chat memory (`brain.memory` D1), language detection & cold-start adaptation (`brain.language`), context authorization policies, and Gemini request assembly | Internal on-demand providers + centralized Context Assembler (`src/context/`) |
 
@@ -79,16 +79,15 @@ Twitch, Discord, and Brain remain independently deployable. No simultaneous depl
 
 ### Compatibility matrix
 
-- **Old adapters + New Brain**: Brain detects the absence of `contextEntries` / `getContextEntries()` and consumes legacy `platformInstructions`, `getBrainInstructions()`, `supplementaryContext`, `channelLogin`, `sharedChat`, and `messages`.
-- **New adapters + Old Brain**: Adapters send both v1 `contextEntries` and legacy fields (and Twitch exposes both `getContextEntries()` and `getBrainInstructions()`). Old Brain ignores `contextEntries` and uses the legacy fields.
-- **New adapters + New Brain**: Brain prefers `getContextEntries()` on Twitch RPC, validates all `contextEntries`, and deduplicates against legacy fields so no context is ever duplicated.
+- **One-way Twitch + Standalone Brain (current default):** `michanbot-twitch` owns its Cloudflare Queue and passes trusted `platformContextEntries` directly on `processTwitchMessage()` / `diagnoseTwitchReply()` (with `platform_context` and `supplementary_context` on the queued message). Brain validates all `contextEntries` and never needs a reverse `TWITCH_SERVICE` binding.
+- **Legacy transitional cutovers:** Brain's legacy Queue consumer still supports pulling `getContextEntries()` / `getBrainInstructions()` from `TWITCH_SERVICE` (or `MICHANBOT_TWITCH`) and deduplicating against legacy fields until cutover completes.
 
 ### Recommended rolling deployment order
 
-1. **Deploy `michanbot-brain` first**: Gains v1 `contextEntries` validation/assembly and `getContextEntries()` support while remaining 100% compatible with legacy `michanbot-twitch` and `michanbot-discord`.
-2. **Deploy `michanbot-twitch` second**: Exposes `getContextEntries()` alongside `getBrainInstructions()`, attaches v1 `platform_context` and `supplementary_context` entries on queued messages, and attaches v1 `platform_instructions` on break reminders.
-3. **Deploy `michanbot-discord` third**: Attaches v1 `platform_instructions`, `event_context`, and `conversation_history` entries alongside legacy fields.
-4. **Future cleanup**: Legacy duplicate fields (`platformInstructions`, `supplementaryContext`, `getBrainInstructions`) can be retired once no running Worker depends on them.
+1. **Deploy standalone `michanbot-brain` first**: Gains `processTwitchMessage()`, `finalizeTwitchDelivery()`, and v1 `contextEntries` validation/assembly while remaining backward-compatible with legacy adapters.
+2. **Deploy `michanbot-twitch` second**: Consumes its own Queue, passes trusted `platformContextEntries` on `processTwitchMessage()`, attaches v1 `platform_context` / `supplementary_context` entries on queued messages, and attaches v1 `platform_instructions` on break reminders.
+3. **Deploy `michanbot-discord` third (optional)**: Attaches v1 `platform_instructions`, `event_context`, and `conversation_history` entries alongside legacy fields.
+4. **Future cleanup**: Legacy duplicate fields (`platformInstructions`, `supplementaryContext`, `getBrainInstructions`) and Brain's transitional Queue consumer can be retired once no running Worker depends on them.
 
 ## 5. Intentional Behavior-Preservation Boundaries
 

@@ -2,17 +2,17 @@
 
 The Brain Worker is **not ready** if a required variable, secret, Cloudflare binding, or shared persona KV value is missing. It must fail with a clear setup instruction; it must not silently select a default model, personality, module, account, or credentials.
 
-This document describes the **current transitional Brain Worker**, which still consumes the private Twitch reply Queue.
+This document describes how standalone `michanbot-brain` diagnoses missing configuration in the one-way `Twitch → Brain` architecture *(while noting optional legacy Queue-consumer fields retained for rolling cutovers)*.
 
 **Configuration files:** In the CLI workflow, run `npm run setup` to create a local, git-ignored `wrangler.jsonc` from `wrangler.example.jsonc`, replace all placeholders, and use `npm run deploy` to enforce the preflight guard (see [docs/SETUP_GUIDE.md](SETUP_GUIDE.md)). In the browser workflow, edit `wrangler.jsonc` inside your own **private** GitHub repository (see [docs/setup/02-cloudflare-resources.md](setup/02-cloudflare-resources.md)).
 
 ## Step 1: Verify readiness
 
-Brain is an internal Queue and Service-Binding RPC Worker (`"workers_dev": false` in `wrangler.example.jsonc`). It does not expose configuration issue lists or chat memory over HTTP.
+Brain is an internal Service-Binding RPC Worker (`"workers_dev": false` in `wrangler.example.jsonc`). It does not expose configuration issue lists or chat memory over HTTP.
 
 If `fetch()` is called on `/`, it performs a structural configuration check only (never proving live Gemini/Twitch connectivity) and returns HTTP **200** `{"status":"online","service":"michanbot-brain","readiness":"configuration"}` or HTTP **503** `{"status":"unavailable","service":"michanbot-brain","readiness":"configuration"}` without reading KV or listing missing setting names.
 
-When a Queue message, scheduled cleanup, or generation RPC runs against an incomplete configuration, Brain fails closed and logs actionable repair instructions to Worker logs (`npx wrangler tail`) without ever logging secret values or prompt contents.
+When an RPC call (`processTwitchMessage`, `diagnoseTwitchReply`, `generateText`, Discord contextual RPCs) or scheduled cleanup runs against an incomplete configuration, Brain fails closed and logs actionable repair instructions to Worker logs (`npx wrangler tail`) without ever logging secret values or prompt contents.
 
 ## Step 2: Fix the reported issue
 

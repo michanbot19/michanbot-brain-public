@@ -55,6 +55,11 @@ export interface TwitchMessageRpcInput {
   readonly attempt?: number;
   readonly broadcastLanguageLookup?: ViewerBroadcastLanguageRpcResult | null;
   readonly skipMemoryWrite?: boolean;
+  /**
+   * Honored only for the trusted same-attempt broadcast-language continuation
+   * (`broadcastLanguageLookup !== undefined` with language adaptation lookup enabled).
+   * Queue retries never bypass rate limiting.
+   */
   readonly skipRateLimit?: boolean;
 }
 
@@ -429,7 +434,18 @@ export async function processTwitchMessage(
     });
   }
 
-  if (!rawRequest.skipRateLimit && attempt <= 1) {
+  const langConfig = readLanguageAdaptationConfig(env);
+  // Queue retries must not bypass rate limiting because an earlier attempt may
+  // have failed before reaching Brain (e.g. Twitch context lookup or RPC error).
+  // Only skip duplicate accounting on the trusted same-attempt broadcast-language
+  // continuation after Brain already enforced rate limits on the initial turn.
+  const isBroadcastLanguageContinuation =
+    rawRequest.skipRateLimit === true &&
+    rawRequest.broadcastLanguageLookup !== undefined &&
+    langConfig.enabled &&
+    langConfig.broadcastLanguageLookupEnabled;
+
+  if (!isBroadcastLanguageContinuation) {
     const rateDecision = await checkGenerationRateLimit(env, {
       platform: input.platform,
       channelId: input.channelId,
@@ -453,7 +469,6 @@ export async function processTwitchMessage(
     }
   }
 
-  const langConfig = readLanguageAdaptationConfig(env);
   const viewerKey: ViewerStateKey = {
     platform: input.platform,
     channelId: input.channelId,
