@@ -33,7 +33,7 @@ export function createHarnessEnvironment(overrides = {}) {
     MODULE_TWITCH_REPLY: "gemini",
     MODULE_MODEL_SELECTION: "gemini-quota",
     MODULE_QUOTA: "gemini-kv",
-    MICHANBOT_CONFIG: {
+    BRAIN_CONFIG: {
       async get(key) {
         return key === "gemini:persona:core" ? samplePersona : null;
       },
@@ -65,7 +65,7 @@ export function createHarnessEnvironment(overrides = {}) {
         };
       }
     },
-    MICHANBOT_TWITCH: {
+    TWITCH_SERVICE: {
       async getBrainInstructions() {
         return "Platform: Twitch chat. Keep replies under 200 characters and do not assume the channel is live.";
       },

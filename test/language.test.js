@@ -213,7 +213,7 @@ test("queue pipeline loads wider user language history for emote-only mentions a
           };
         }
       },
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async deliverReply() { return { delivered: true, duplicate: false }; }
       }

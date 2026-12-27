@@ -53,7 +53,7 @@ test("per-user rate limit acknowledges and drops Twitch mention spam without cal
           return { success: true };
         }
       },
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async deliverReply() { delivered++; return { delivered: true }; }
       }
@@ -98,7 +98,7 @@ test("per-channel rate limit acknowledges and drops Twitch mention burst without
           return { success: false };
         }
       },
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async deliverReply() { delivered++; return { delivered: true }; }
       }
@@ -135,7 +135,7 @@ test("ordinary non-mention chat does not consume user or channel generation rate
 test("generateGenericText and startContextualReply enforce per-user and per-channel rate limits before KV or Gemini calls", async () => {
   let kvCalls = 0;
   const limitedEnv = configuredEnv({
-    MICHANBOT_CONFIG: { async get() { kvCalls++; return "persona"; }, async put() {} },
+    BRAIN_CONFIG: { async get() { kvCalls++; return "persona"; }, async put() {} },
     USER_RATE_LIMITER: { async limit() { return { success: false }; } }
   });
 
@@ -177,7 +177,7 @@ test("queue retry attempts (attempts > 1) do not double-charge user or channel r
       MODULE_MEMORY: "disabled",
       USER_RATE_LIMITER: { async limit() { limitCalls++; return { success: false }; } },
       CHANNEL_RATE_LIMITER: { async limit() { limitCalls++; return { success: false }; } },
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async deliverReply() { delivered++; return { delivered: true }; }
       }

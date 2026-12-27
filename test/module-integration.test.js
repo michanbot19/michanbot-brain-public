@@ -27,6 +27,7 @@ function makeJob(text = "@example_bot hello") {
 function makeEnv({ memory = "d1", memoryError = false, configError = false, duplicateDelivery = false } = {}) {
   const delivered = [];
   let dbCalls = 0;
+  const dbSql = [];
   const env = {
     BOT_LOGIN: "example_bot",
     MODULE_MEMORY: memory,
@@ -37,7 +38,7 @@ function makeEnv({ memory = "d1", memoryError = false, configError = false, dupl
     GEMINI_MODEL: "test-primary",
     GEMINI_FALLBACK_MODEL: "test-fallback",
     GEMINI_API_KEY: "test-key",
-    MICHANBOT_CONFIG: {
+    BRAIN_CONFIG: {
       async get(key) {
         if (configError) throw new Error("KV unavailable");
         return key === "gemini:persona:core" ? "ExampleBot is cheerful and friendly." : null;
@@ -45,8 +46,9 @@ function makeEnv({ memory = "d1", memoryError = false, configError = false, dupl
       async put() {}
     },
     CHAT_MEMORY_DB: {
-      prepare() {
+      prepare(sql) {
         dbCalls++;
+        dbSql.push(sql);
         if (memoryError) throw new Error("D1 unavailable");
         return {
           bind() {
@@ -58,7 +60,7 @@ function makeEnv({ memory = "d1", memoryError = false, configError = false, dupl
         };
       }
     },
-    MICHANBOT_TWITCH: {
+    TWITCH_SERVICE: {
       async getBrainInstructions() { return "Use Twitch chat style and do not assume stream status."; },
       async deliverReply(payload) {
         delivered.push(payload);
@@ -68,7 +70,12 @@ function makeEnv({ memory = "d1", memoryError = false, configError = false, dupl
     USER_RATE_LIMITER: { async limit() { return { success: true }; } },
     CHANNEL_RATE_LIMITER: { async limit() { return { success: true }; } }
   };
-  return { env, delivered, getDbCalls: () => dbCalls };
+  return {
+    env,
+    delivered,
+    getDbCalls: () => dbCalls,
+    getDataDbSql: () => dbSql.filter(sql => !/^\s*CREATE\s+(?:TABLE|INDEX)\b/i.test(sql))
+  };
 }
 
 function mockGemini(callback) {
@@ -120,12 +127,14 @@ test("disabled memory avoids D1 calls and still sends a reply", async () => {
 });
 
 test("ordinary chat is retained but never triggers generation or delivery", async () => {
-  const { env, delivered, getDbCalls } = makeEnv();
+  const { env, delivered, getDataDbSql } = makeEnv();
   const job = makeJob("hello everyone");
   const mock = mockGemini();
   try {
     await processQueuedMessage(job, env);
-    assert.equal(getDbCalls(), 1, "ordinary chat saved for context");
+    const dataQueries = getDataDbSql();
+    assert.equal(dataQueries.length, 1, "ordinary chat saved for context");
+    assert.match(dataQueries[0], /INSERT OR IGNORE INTO chat_messages/);
     assert.equal(mock.requests.length, 0);
     assert.equal(delivered.length, 0);
     assert.deepEqual(job.actions, [["ack"]]);
@@ -183,7 +192,7 @@ test("Brain-owned core persona longer than the adapter instruction cap still gen
   const { env, delivered } = makeEnv({ memory: "disabled" });
   const longPersona = "ExampleBot is cheerful and friendly. ".repeat(500); // ~17000 chars
   assert.ok(longPersona.length > 12000);
-  env.MICHANBOT_CONFIG = {
+  env.BRAIN_CONFIG = {
     async get(key) { return key === "gemini:persona:core" ? longPersona : null; },
     async put() {}
   };
@@ -201,8 +210,8 @@ test("Brain-owned core persona longer than the adapter instruction cap still gen
 
 test("context authorization failures log the policy reason and are dropped instead of retried", async () => {
   const { env, delivered } = makeEnv({ memory: "disabled" });
-  env.MICHANBOT_TWITCH = {
-    ...env.MICHANBOT_TWITCH,
+  env.TWITCH_SERVICE = {
+    ...env.TWITCH_SERVICE,
     async getContextEntries() {
       return [{
         version: 1,

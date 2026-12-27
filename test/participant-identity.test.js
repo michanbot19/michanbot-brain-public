@@ -19,14 +19,14 @@ const TWITCH_INSTRUCTIONS = [
 function makeEnv(overrides = {}) {
   return configuredEnv({
     BOT_LOGIN: "example_bot",
-    MICHANBOT_CONFIG: {
+    BRAIN_CONFIG: {
       async get(key) {
         if (key === "gemini:persona:core") return CORE_PERSONA;
         return null;
       },
       async put() {}
     },
-    MICHANBOT_TWITCH: {
+    TWITCH_SERVICE: {
       async getBrainInstructions() {
         return TWITCH_INSTRUCTIONS;
       },
@@ -77,7 +77,7 @@ test("viewer replying to a bot message originally addressed to another viewer ke
         };
       }
     },
-    MICHANBOT_TWITCH: {
+    TWITCH_SERVICE: {
       async getBrainInstructions() { return TWITCH_INSTRUCTIONS; },
       async deliverReply(payload) {
         delivered.push(payload);

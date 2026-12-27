@@ -36,7 +36,7 @@ test("processQueuedMessage notifies deliverDiagnosticFailure on user/channel rat
       const env = configuredEnv({
         MODULE_MEMORY: "disabled",
         USER_RATE_LIMITER: { async limit() { return { success: false }; } },
-        MICHANBOT_TWITCH: {
+        TWITCH_SERVICE: {
           async getBrainInstructions() { return "Twitch rules"; },
           async deliverReply() { throw new Error("must not deliver reply"); },
           async deliverDiagnosticFailure(input) { diagnostics.push(input); return { delivered: true }; }
@@ -57,7 +57,7 @@ test("processQueuedMessage notifies deliverDiagnosticFailure on user/channel rat
       const env = configuredEnv({
         MODULE_MEMORY: "disabled",
         CHANNEL_RATE_LIMITER: { async limit() { return { success: false }; } },
-        MICHANBOT_TWITCH: {
+        TWITCH_SERVICE: {
           async getBrainInstructions() { return "Twitch rules"; },
           async deliverReply() { throw new Error("must not deliver reply"); },
           async deliverDiagnosticFailure(input) { diagnostics.push(input); return { delivered: true }; }
@@ -81,7 +81,7 @@ test("processQueuedMessage notifies deliverDiagnosticFailure on user/channel rat
       const env = configuredEnv({
         MODULE_MEMORY: "disabled",
         GEMINI_FALLBACK_MODEL: "test-primary",
-        MICHANBOT_TWITCH: {
+        TWITCH_SERVICE: {
           async getBrainInstructions() { return "Twitch rules"; },
           async deliverReply() { throw new Error("must not deliver reply"); },
           async deliverDiagnosticFailure(input) { diagnostics.push(input); return { delivered: true }; }
@@ -113,7 +113,7 @@ test("processQueuedMessage notifies deliverDiagnosticFailure on user/channel rat
       const env = configuredEnv({
         MODULE_MEMORY: "disabled",
         GEMINI_FALLBACK_MODEL: "test-primary",
-        MICHANBOT_TWITCH: {
+        TWITCH_SERVICE: {
           async getBrainInstructions() { return "Twitch rules"; },
           async deliverReply() { throw new Error("must not deliver reply"); },
           async deliverDiagnosticFailure(input) { diagnostics.push(input); return { delivered: true }; }
@@ -138,7 +138,7 @@ test("processQueuedMessage notifies deliverDiagnosticFailure on user/channel rat
       const env = configuredEnv({
         MODULE_MEMORY: "disabled",
         GEMINI_FALLBACK_MODEL: "test-primary",
-        MICHANBOT_TWITCH: {
+        TWITCH_SERVICE: {
           async getBrainInstructions() { return "Twitch rules"; },
           async deliverReply() { throw new Error("must not deliver reply"); },
           async deliverDiagnosticFailure(input) { diagnostics.push(input); return { delivered: true }; }
@@ -159,7 +159,7 @@ test("processQueuedMessage notifies deliverDiagnosticFailure on user/channel rat
       const env = configuredEnv({
         GEMINI_API_KEY: "",
         MODULE_MEMORY: "disabled",
-        MICHANBOT_TWITCH: {
+        TWITCH_SERVICE: {
           async getBrainInstructions() { return "Twitch rules"; },
           async deliverReply() { throw new Error("must not deliver reply"); },
           async deliverDiagnosticFailure(input) { diagnostics.push(input); return { delivered: true }; }
@@ -182,7 +182,7 @@ test("processQueuedMessage notifies deliverDiagnosticFailure on user/channel rat
       const diagnostics = [];
       const env = configuredEnv({
         MODULE_MEMORY: "disabled",
-        MICHANBOT_TWITCH: {
+        TWITCH_SERVICE: {
           async getBrainInstructions() { return "Twitch rules"; },
           async deliverReply() {
             const err = new Error("Twitch chat API unavailable");
@@ -218,7 +218,7 @@ test("processQueuedMessage never calls deliverDiagnosticFailure for successful r
       let delivered = 0;
       const env = configuredEnv({
         MODULE_MEMORY: "disabled",
-        MICHANBOT_TWITCH: {
+        TWITCH_SERVICE: {
           async getBrainInstructions() { return "Twitch rules"; },
           async deliverReply() { delivered++; return { delivered: true }; },
           async deliverDiagnosticFailure() { diagCalls++; return { delivered: true }; }
@@ -237,7 +237,7 @@ test("processQueuedMessage never calls deliverDiagnosticFailure for successful r
       const env = configuredEnv({
         GEMINI_API_KEY: "",
         MODULE_MEMORY: "disabled",
-        MICHANBOT_TWITCH: {
+        TWITCH_SERVICE: {
           async getBrainInstructions() { return "Twitch rules"; },
           async deliverReply() { return { delivered: true }; },
           async deliverDiagnosticFailure() { diagCalls++; return { delivered: true }; }
@@ -254,7 +254,7 @@ test("processQueuedMessage never calls deliverDiagnosticFailure for successful r
       const env = configuredEnv({
         MODULE_MEMORY: "disabled",
         USER_RATE_LIMITER: { async limit() { return { success: false }; } },
-        MICHANBOT_TWITCH: {
+        TWITCH_SERVICE: {
           async getBrainInstructions() { return "Twitch rules"; },
           async deliverReply() { return { delivered: true }; },
           async deliverDiagnosticFailure() { throw new Error("diagnostic RPC unavailable"); }

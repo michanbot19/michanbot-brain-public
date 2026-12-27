@@ -1,6 +1,11 @@
 
 import { CONFIG } from "./config.ts";
-import { readRequiredEnv } from "./environment.ts";
+import {
+  ConfigurationError,
+  getConfigKv,
+  readRequiredEnv,
+  type BrainConfigKvEnv
+} from "./environment.ts";
 
 export type QuotaReason = "daily" | "rate";
 export interface QuotaPause {
@@ -9,13 +14,9 @@ export interface QuotaPause {
   source?: "RetryInfo" | "default";
   legacy?: boolean;
 }
-export interface QuotaEnvironment {
+export interface QuotaEnvironment extends BrainConfigKvEnv {
   GEMINI_MODEL?: string;
   GEMINI_FALLBACK_MODEL?: string;
-  MICHANBOT_CONFIG: {
-    get(key: string): Promise<string | null>;
-    put(key: string, value: string, options: { expirationTtl: number }): Promise<void>;
-  };
 }
 export interface GeminiLimitInfo {
   reason: QuotaReason;
@@ -261,8 +262,15 @@ function getModelPauseKey(model: string): string {
   return `gemini_quota_pause:${model}`;
 }
 
-export async function getModelPause(env: Pick<QuotaEnvironment, "MICHANBOT_CONFIG">, model: string): Promise<QuotaPause | null> {
-  const stored = await env.MICHANBOT_CONFIG.get(
+export async function getModelPause(env: BrainConfigKvEnv, model: string): Promise<QuotaPause | null> {
+  const kv = getConfigKv(env);
+  if (!kv) {
+    throw new ConfigurationError([{
+      name: "BRAIN_CONFIG",
+      instruction: "Configure the BRAIN_CONFIG binding in wrangler.jsonc (kv_namespaces) and provision its Cloudflare resource. See docs/CONFIGURATION.md."
+    }]);
+  }
+  const stored = await kv.get(
     getModelPauseKey(model)
   );
 
@@ -305,11 +313,19 @@ export async function getModelPause(env: Pick<QuotaEnvironment, "MICHANBOT_CONFI
 }
 
 export async function pauseModel(
-  env: Pick<QuotaEnvironment, "MICHANBOT_CONFIG">,
+  env: BrainConfigKvEnv,
   model: string,
   reason: QuotaReason,
   retryDelaySeconds: number | null
 ): Promise<QuotaPause> {
+  const kv = getConfigKv(env);
+  if (!kv || typeof kv.put !== "function") {
+    throw new ConfigurationError([{
+      name: "BRAIN_CONFIG",
+      instruction: "Configure the BRAIN_CONFIG binding in wrangler.jsonc (kv_namespaces) and provision its Cloudflare resource. See docs/CONFIGURATION.md."
+    }]);
+  }
+
   const fallbackSeconds =
     reason === "daily"
       ? CONFIG.dailyQuotaPauseSeconds
@@ -342,7 +358,7 @@ export async function pauseModel(
     Math.ceil(delaySeconds) + 5
   );
 
-  await env.MICHANBOT_CONFIG.put(
+  await kv.put(
     getModelPauseKey(model),
     JSON.stringify(pause),
     { expirationTtl }

@@ -28,12 +28,13 @@
 
 ## 3. Get a Google Gemini API key
 
-1. Open Google AI Studio at <https://aistudio.google.com/apikey>.
-2. Click **Create API key** and copy the key into a password manager or private note.
+1. Open Google AI Studio's API keys page at <https://aistudio.google.com/api-keys> *(or <https://aistudio.google.com/apikey>; in the left panel, **Dashboard → API keys**)* and accept the Terms of Service if prompted.
+2. Copy your API key into a password manager or private note:
+   - For brand-new accounts, Google AI Studio automatically creates a default Google Cloud project and API key—copy that key directly if one is already listed, or click **Create API key** to generate one.
    - **Keep this key private**—you will paste it into Cloudflare's secret settings in Step 4 (never paste it into GitHub).
-3. Check the Gemini models available for your account tier in Google AI Studio and note down **two model IDs**:
-   - A **primary model** (e.g. a current Gemini Flash-Lite model)
-   - A **backup model** (a second model Brain can switch to if the primary hits a rate limit)
+3. Open your AI Studio **Rate limits** dashboard at <https://aistudio.google.com/rate-limit> to see which **Text-out** Gemini models have active quota for your account tier, check their exact lowercase model IDs on <https://aistudio.google.com/docs/models>, and note down **two model IDs**:
+   - A **primary model** (e.g. a current Gemini Flash-Lite Text-out model with high daily RPD quota)
+   - A **backup model** (a second Text-out model Brain can switch to if the primary hits a rate limit)
 
 > **Eligibility & data terms:** Review [PRIVACY.md](../../PRIVACY.md) and [Google's Gemini API Additional Terms](https://ai.google.dev/gemini-api/terms) before going live:
 > - **Age restriction:** Operators must be **18+**, and Google prohibits using the Gemini API in any website, application, or service (such as a channel or server) directed towards or likely to be accessed by individuals under 18.

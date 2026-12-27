@@ -2,9 +2,9 @@
 /**
  * Deterministic first-install bootstrap deploy for a brand-new Brain Worker.
  *
- * Cloudflare validates Service Bindings on deploy: Brain declares MICHANBOT_TWITCH
- * and Twitch declares MICHANBOT_BRAIN, so deploying either with reciprocal bindings
- * to a brand-new account fails if the target Worker does not yet exist.
+ * Cloudflare validates Service Bindings on deploy: Brain declares TWITCH_SERVICE
+ * (legacy MICHANBOT_TWITCH) and Twitch declares MICHANBOT_BRAIN, so deploying either
+ * with reciprocal bindings to a brand-new account fails if the target Worker does not yet exist.
  *
  * This script:
  * 1. Validates your local `wrangler.jsonc` (rejecting missing or placeholder configs).

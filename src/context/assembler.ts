@@ -1,4 +1,5 @@
 import type { GenerationEnvironment, GeminiPart, ReplyLanguage } from "../generation-types.ts";
+import { getTwitchService, type BrainConfigKvEnv } from "../environment.ts";
 import type { NormalizedMessage } from "../utils.ts";
 import { DEFAULT_FALLBACK_LANGUAGE } from "../language.ts";
 import { COLD_START_INTRO_MAX_OUTPUT_TOKENS } from "../language-adaptation.ts";
@@ -496,7 +497,7 @@ export async function assembleTwitchReplyRequest(
 
   const conversationHistoryText = historyEntries[0]?.entry.content ?? "";
   const languageInstructions = rawLanguageEntries[0]?.content ?? "";
-  const twitchRpc = env.MICHANBOT_TWITCH as { getContextEntries?: unknown } | undefined;
+  const twitchRpc = getTwitchService<{ getContextEntries?: unknown }>(env);
 
   // Lengths and counts only; never log context content.
   logBotEvent("context_assembled", {
@@ -561,7 +562,7 @@ export function validateGenericContextEntries(
 }
 
 export async function assembleGenericTextRequest(
-  env: Pick<GenerationEnvironment, "MICHANBOT_CONFIG">,
+  env: BrainConfigKvEnv,
   input: {
     readonly prompt: string;
     readonly language: ReplyLanguage;
@@ -714,7 +715,7 @@ function validateDiscordContextualEntryList(
 }
 
 export async function assembleDiscordContextualRequest(params: {
-  readonly env: Pick<GenerationEnvironment, "MICHANBOT_CONFIG">;
+  readonly env: BrainConfigKvEnv;
   readonly prompt: string;
   readonly language: ReplyLanguage;
   readonly maxLength: number;

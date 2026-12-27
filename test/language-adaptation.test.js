@@ -187,7 +187,7 @@ test("Scenario 1 & 2: new viewer with Thai redemption input or Japanese message 
     const env = configuredEnv({
       LANGUAGE_ADAPTATION_ENABLED: "true",
       CHAT_MEMORY_DB: db,
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async getViewerBroadcastLanguage() { twitchLookups++; return { ok: true, broadcasterLanguage: "en" }; },
         async deliverReply() { return { delivered: true, duplicate: false }; }
@@ -255,7 +255,7 @@ test("Scenario 3 & 6 & 10: Japanese broadcast language hint triggers Japanese + 
     const env = configuredEnv({
       LANGUAGE_ADAPTATION_ENABLED: "true",
       CHAT_MEMORY_DB: db,
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async getViewerBroadcastLanguage() {
           twitchLookups++;
@@ -350,7 +350,7 @@ test("Scenario 4 & 5: missing/weak broadcast hint and Twitch API failure both fa
     const env = configuredEnv({
       LANGUAGE_ADAPTATION_ENABLED: "true",
       CHAT_MEMORY_DB: db,
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async getViewerBroadcastLanguage() { return lookupResponse; },
         async deliverReply() { return { delivered: true, duplicate: false }; }
@@ -377,7 +377,7 @@ test("Scenario 4 & 5: missing/weak broadcast hint and Twitch API failure both fa
     const failingEnv = configuredEnv({
       LANGUAGE_ADAPTATION_ENABLED: "true",
       CHAT_MEMORY_DB: db,
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async getViewerBroadcastLanguage() {
           return { ok: false, broadcasterLanguage: null, status: 429, reason: "rate_limited" };
@@ -410,7 +410,7 @@ test("Scenario 7, 8 & 9: established Thai viewer emote stays Thai, clear English
     const env = configuredEnv({
       LANGUAGE_ADAPTATION_ENABLED: "true",
       CHAT_MEMORY_DB: db,
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async getViewerBroadcastLanguage() { twitchLookups++; return { ok: true, broadcasterLanguage: "ja" }; },
         async deliverReply() { return { delivered: true, duplicate: false }; }
@@ -476,7 +476,7 @@ test("Scenario 11: multiple simultaneous redemptions from the same unknown viewe
     const env = configuredEnv({
       LANGUAGE_ADAPTATION_ENABLED: "true",
       CHAT_MEMORY_DB: db,
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async getViewerBroadcastLanguage() {
           return { ok: true, broadcasterLanguage: "ja", status: 200, reason: "ok" };
@@ -517,7 +517,7 @@ test("Scenario 12: when chat message delivery fails, introduction claim is relea
     const env = configuredEnv({
       LANGUAGE_ADAPTATION_ENABLED: "true",
       CHAT_MEMORY_DB: db,
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async getViewerBroadcastLanguage() {
           return { ok: true, broadcasterLanguage: null, status: 200, reason: "empty" };
@@ -566,7 +566,7 @@ test("Scenario 13: broadcast language cache refreshes after TTL expiration", asy
       LANGUAGE_ADAPTATION_ENABLED: "true",
       LANGUAGE_ADAPTATION_BROADCAST_CACHE_TTL_SECONDS: "604800",
       CHAT_MEMORY_DB: db,
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async getViewerBroadcastLanguage() {
           lookups++;
@@ -625,7 +625,7 @@ test("Scenario 14: existing viewer with chat history and no viewer_language_stat
     const env = configuredEnv({
       LANGUAGE_ADAPTATION_ENABLED: "true",
       CHAT_MEMORY_DB: db,
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async getViewerBroadcastLanguage() { twitchLookups++; return { ok: true, broadcasterLanguage: "ja" }; },
         async deliverReply() { return { delivered: true, duplicate: false }; }
@@ -667,7 +667,7 @@ test("Scenario 15: feature disabled preserves exact legacy behavior with zero vi
           };
         }
       },
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async getViewerBroadcastLanguage() { twitchLookups++; return { ok: true, broadcasterLanguage: "ja" }; },
         async deliverReply() { return { delivered: true, duplicate: false }; }
@@ -701,7 +701,7 @@ test("Passive viewers / ordinary chat never trigger Twitch broadcast language lo
     const env = configuredEnv({
       LANGUAGE_ADAPTATION_ENABLED: "true",
       CHAT_MEMORY_DB: db,
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async getViewerBroadcastLanguage() { twitchLookups++; return { ok: true, broadcasterLanguage: "ja" }; },
         async deliverReply() { throw new Error("should not deliver for ordinary chat"); }
@@ -822,7 +822,7 @@ test("cold-start introduction replies receive a 350-char budget and 350 maxOutpu
     const env = configuredEnv({
       LANGUAGE_ADAPTATION_ENABLED: "true",
       CHAT_MEMORY_DB: db,
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async getViewerBroadcastLanguage() { return { ok: true, broadcasterLanguage: null, status: 200, reason: "empty" }; },
         async deliverReply(payload) { delivered.push(payload.text); return { delivered: true, duplicate: false }; }

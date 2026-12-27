@@ -1,9 +1,9 @@
 import {
   assertBrainEnvironment,
   assertLegacyTwitchQueueEnvironment,
-  readLanguageAdaptationConfig
+  readLanguageAdaptationConfig,
+  type BrainConfigKvEnv
 } from "./environment.ts";
-import type { GenerationEnvironment } from "./generation-types.ts";
 /**
  * Shared Brain HTTP, Queue and scheduled cleanup entrypoints.
  * Strict TypeScript source with legacy JavaScript compatibility.
@@ -15,7 +15,7 @@ import { createMemoryCleanupModule } from "./modules/memory.ts";
 import type { ModuleStatusEnvironment } from "./modules/status.ts";
 import { purgeExpiredViewerLanguageState } from "./viewer-language-state.ts";
 
-export type BrainWorkerEnvironment = BrainQueueEnvironment & ModuleStatusEnvironment & Pick<GenerationEnvironment, "MICHANBOT_CONFIG">;
+export type BrainWorkerEnvironment = BrainQueueEnvironment & ModuleStatusEnvironment & BrainConfigKvEnv;
 
 export interface BrainWorkerCore {
   fetch(request: Request, env: BrainWorkerEnvironment): Promise<Response>;

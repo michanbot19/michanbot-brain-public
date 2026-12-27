@@ -1,6 +1,10 @@
 import {
   assertLegacyTwitchQueueEnvironment,
   ConfigurationError,
+  getConfigKv,
+  getConfigKvBindingName,
+  getTwitchService,
+  getTwitchServiceBindingName,
   normalizeBotLogin,
   readDefaultLanguage,
   readLanguageAdaptationConfig,
@@ -19,7 +23,7 @@ import { assembleTwitchReplyRequest } from "./context/assembler.ts";
 import { ContextAuthorizationError } from "./context/types.ts";
 import { isTwitchMention, normalizeMessage, type NormalizedMessage } from "./utils.ts";
 import { logBotError, logBotEvent } from "./diagnostics.ts";
-import type { BrainQueueEnvironment } from "./queue.ts";
+import type { BrainQueueEnvironment, TwitchServiceBinding } from "./queue.ts";
 import type { GenerationEnvironment } from "./generation-types.ts";
 
 export type BrainDebugEnvironment = BrainQueueEnvironment & GenerationEnvironment;
@@ -128,7 +132,7 @@ function describeConfigIssues(error: ConfigurationError): {
   const names = error.issues.map(issue => issue.name);
   const missingApiKey = names.includes("GEMINI_API_KEY");
   const summary = missingApiKey && names.length === 1
-    ? "GEMINI_API_KEY secret is missing in michanbot-brain."
+    ? "GEMINI_API_KEY secret is missing in your Brain Worker."
     : `Brain configuration issues: ${names.join(", ")}.`;
   const fix = error.issues
     .slice(0, 3)
@@ -138,7 +142,7 @@ function describeConfigIssues(error: ConfigurationError): {
 }
 
 /**
- * Read-only live health checks inside michanbot-brain.
+ * Read-only live health checks inside Brain.
  * Does not call Gemini or mutate KV/D1/rate limits, and never exposes secrets or persona text.
  */
 export async function getBrainHealthDiagnostics(
@@ -190,23 +194,25 @@ export async function getBrainHealthDiagnostics(
         label: "Brain Configuration & Secrets",
         status: "fail",
         summary: `Brain environment validation failed: ${safeErrorMessage(error)}`,
-        fix: "Check michanbot-brain variables, secrets, and bindings in Cloudflare Dashboard."
+        fix: "Check your Brain Worker's variables, secrets, and bindings in Cloudflare Dashboard."
       });
     }
   }
 
-  // 2. Core personality in MICHANBOT_CONFIG KV
-  if (typeof env.MICHANBOT_CONFIG?.get !== "function") {
+  // 2. Core personality in Brain config KV (BRAIN_CONFIG or legacy MICHANBOT_CONFIG)
+  const configKv = getConfigKv(env);
+  const configKvBinding = getConfigKvBindingName(env);
+  if (!configKv) {
     checks.push({
       id: "brain_core_persona",
       label: "Core Personality (Brain KV)",
       status: "fail",
-      summary: "MICHANBOT_CONFIG KV binding is missing on michanbot-brain.",
-      fix: "Bind the MICHANBOT_CONFIG KV namespace to michanbot-brain and add the \"gemini:persona:core\" key."
+      summary: "BRAIN_CONFIG KV binding is missing on your Brain Worker.",
+      fix: "Bind your Brain config KV namespace as BRAIN_CONFIG in your Brain Worker and add the \"gemini:persona:core\" key."
     });
   } else {
     try {
-      const persona = await env.MICHANBOT_CONFIG.get(CORE_PERSONA_KEY);
+      const persona = await configKv.get(CORE_PERSONA_KEY);
       if (typeof persona === "string" && persona.trim().length > 0) {
         checks.push({
           id: "brain_core_persona",
@@ -219,8 +225,8 @@ export async function getBrainHealthDiagnostics(
           id: "brain_core_persona",
           label: "Core Personality (Brain KV)",
           status: "fail",
-          summary: `Core personality key "${CORE_PERSONA_KEY}" is missing or empty in Brain's MICHANBOT_CONFIG KV.`,
-          fix: `Open Cloudflare Dashboard → Storage & Databases → KV → MICHANBOT_CONFIG and add key "${CORE_PERSONA_KEY}" with your bot's core personality.`
+          summary: `Core personality key "${CORE_PERSONA_KEY}" is missing or empty in Brain's ${configKvBinding} KV.`,
+          fix: `Open Cloudflare Dashboard → Storage & databases → Workers KV, select your Brain config KV namespace (bound as ${configKvBinding}), and add key "${CORE_PERSONA_KEY}" with your bot's core personality.`
         });
       }
     } catch (error) {
@@ -228,8 +234,8 @@ export async function getBrainHealthDiagnostics(
         id: "brain_core_persona",
         label: "Core Personality (Brain KV)",
         status: "fail",
-        summary: `Failed to read "${CORE_PERSONA_KEY}" from MICHANBOT_CONFIG KV (${safeErrorMessage(error)}).`,
-        fix: "Verify the MICHANBOT_CONFIG KV namespace ID and binding on michanbot-brain."
+        summary: `Failed to read "${CORE_PERSONA_KEY}" from ${configKvBinding} KV (${safeErrorMessage(error)}).`,
+        fix: `Verify the ${configKvBinding} KV namespace ID and binding on your Brain Worker.`
       });
     }
   }
@@ -248,16 +254,16 @@ export async function getBrainHealthDiagnostics(
       id: "brain_gemini_quota",
       label: "Gemini Models & Quota Status",
       status: "fail",
-      summary: "GEMINI_MODEL and/or GEMINI_FALLBACK_MODEL is not configured in michanbot-brain.",
-      fix: "Set vars.GEMINI_MODEL and vars.GEMINI_FALLBACK_MODEL in michanbot-brain Settings → Variables and Secrets."
+      summary: "GEMINI_MODEL and/or GEMINI_FALLBACK_MODEL is not configured in your Brain Worker.",
+      fix: "Set vars.GEMINI_MODEL and vars.GEMINI_FALLBACK_MODEL in your Brain Worker's Settings → Variables and Secrets."
     });
-  } else if (typeof env.MICHANBOT_CONFIG?.get !== "function") {
+  } else if (!configKv) {
     checks.push({
       id: "brain_gemini_quota",
       label: "Gemini Models & Quota Status",
       status: "fail",
-      summary: "Cannot check Gemini quota pauses because MICHANBOT_CONFIG KV is unavailable.",
-      fix: "Bind MICHANBOT_CONFIG KV to michanbot-brain."
+      summary: "Cannot check Gemini quota pauses because BRAIN_CONFIG KV is unavailable.",
+      fix: "Bind your Brain config KV namespace as BRAIN_CONFIG on your Brain Worker."
     });
   } else {
     try {
@@ -296,7 +302,7 @@ export async function getBrainHealthDiagnostics(
             ? `All Gemini models (${models.map(m => m.model).join(", ")}) hit their daily quota limit; earliest pause ends ${formatResumeTime(earliestResumeAt, now)}.`
             : `All Gemini models (${models.map(m => m.model).join(", ")}) are currently paused (${ratePaused.length ? "rate limit" : "quota"}); earliest pause ends ${formatResumeTime(earliestResumeAt, now)}.`,
           fix: allDaily
-            ? "Wait for Google Gemini's free-tier daily quota to reset, or configure another available Gemini model in michanbot-brain."
+            ? "Wait for Google Gemini's free-tier daily quota to reset, or configure another available Gemini model in your Brain Worker."
             : "Wait a short moment for the temporary rate-limit pause to clear, then test again."
         });
       } else if (models[0].status !== "ready") {
@@ -326,7 +332,7 @@ export async function getBrainHealthDiagnostics(
         label: "Gemini Models & Quota Status",
         status: "fail",
         summary: `Failed to inspect Gemini model quota state (${safeErrorMessage(error)}).`,
-        fix: "Check MODULE_MODEL_SELECTION, MODULE_QUOTA, and MICHANBOT_CONFIG on michanbot-brain."
+        fix: `Check MODULE_MODEL_SELECTION, MODULE_QUOTA, and ${configKvBinding} on your Brain Worker.`
       });
     }
   }
@@ -352,7 +358,7 @@ export async function getBrainHealthDiagnostics(
       label: "Chat Memory Database (D1)",
       status: envValid ? "warn" : "fail",
       summary: "CHAT_MEMORY_DB binding is unavailable.",
-      fix: "Bind CHAT_MEMORY_DB in michanbot-brain (or set MODULE_MEMORY to \"disabled\")."
+      fix: "Bind CHAT_MEMORY_DB in your Brain Worker (or set MODULE_MEMORY to \"disabled\")."
     });
   } else {
     try {
@@ -371,11 +377,11 @@ export async function getBrainHealthDiagnostics(
         label: "Chat Memory Database (D1)",
         status: "warn",
         summary: missingTable
-          ? "CHAT_MEMORY_DB is connected, but the chat_messages table has not been created yet (replies still work without chat history)."
+          ? "CHAT_MEMORY_DB is connected, but the chat_messages table has not been initialized yet (Brain creates it automatically on the first chat message; replies still work)."
           : `CHAT_MEMORY_DB query warning (${msg}); replies degrade gracefully without chat history.`,
         fix: missingTable
-          ? "Apply michanbot-brain/migrations/0001_chat_messages.sql to CHAT_MEMORY_DB in Cloudflare Dashboard → D1 → Console."
-          : "Check the CHAT_MEMORY_DB binding in michanbot-brain."
+          ? "No manual SQL is required—send a chat message to initialize chat_messages automatically (or apply migrations/0001_chat_messages.sql via Wrangler if you prefer)."
+          : "Check the CHAT_MEMORY_DB binding in your Brain Worker."
       });
     }
   }
@@ -423,7 +429,7 @@ function classifyGeminiFailure(
     ) {
       return {
         reason: `${prefix}Google Gemini rejected GEMINI_API_KEY while calling ${model} (HTTP ${status}${lastAttempt.errorReason ? `, ${lastAttempt.errorReason}` : ""}).`,
-        fix: "Verify or create a valid API key in Google AI Studio and update the GEMINI_API_KEY secret in michanbot-brain."
+        fix: "Verify or create a valid API key in Google AI Studio and update the GEMINI_API_KEY secret in your Brain Worker."
       };
     }
     if (
@@ -441,7 +447,7 @@ function classifyGeminiFailure(
     if (status === 404 || lastAttempt.rpcStatus === "NOT_FOUND") {
       return {
         reason: `${prefix}Gemini model "${model}" was not found (HTTP 404).`,
-        fix: "Update GEMINI_MODEL / GEMINI_FALLBACK_MODEL in michanbot-brain to valid, currently supported Gemini model names."
+        fix: "Update GEMINI_MODEL / GEMINI_FALLBACK_MODEL in your Brain Worker to valid, currently supported Gemini model names."
       };
     }
     if (status === 400 || lastAttempt.rpcStatus === "INVALID_ARGUMENT") {
@@ -454,7 +460,7 @@ function classifyGeminiFailure(
       reason: `${prefix}Google Gemini returned HTTP ${status} while calling ${model}.`,
       fix: status >= 500
         ? "This is usually a temporary Google Gemini outage — wait a minute and try again."
-        : "Check GEMINI_API_KEY and model settings in michanbot-brain."
+        : "Check GEMINI_API_KEY and model settings in your Brain Worker."
     };
   }
 
@@ -485,7 +491,7 @@ function classifyGeminiFailure(
     const modelsList = [...new Set(attempts.map(a => a.model))].join(", ");
     return {
       reason: `All configured Gemini models${modelsList ? ` (${modelsList})` : ""} hit their daily free-tier quota limit; earliest pause ends ${formatResumeTime(earliest, now)}.`,
-      fix: "Wait for Google Gemini's daily free-tier quota to reset, or configure another available model in michanbot-brain."
+      fix: "Wait for Google Gemini's daily free-tier quota to reset, or configure another available model in your Brain Worker."
     };
   }
 
@@ -501,11 +507,11 @@ function classifyGeminiFailure(
 
   return {
     reason: `${prefix}Gemini reply generation failed (${safeErrorMessage(error)}).`,
-    fix: "Check michanbot-brain Gemini API key, model settings, and Cloudflare Worker logs."
+    fix: "Check your Brain Worker's Gemini API key, model settings, and Cloudflare Worker logs."
   };
 }
 
-function classifyDeliveryFailure(error: unknown): { reason: string; fix: string } {
+function classifyDeliveryFailure(error: unknown, twitchBinding: string): { reason: string; fix: string } {
   const msg = safeErrorMessage(error);
 
   if (/Bot OAuth token missing|refresh token missing/i.test(msg)) {
@@ -536,22 +542,22 @@ function classifyDeliveryFailure(error: unknown): { reason: string; fix: string 
   if (/TWITCH_REMINDERS_DB/i.test(msg)) {
     return {
       reason: `Twitch Worker D1 database is unavailable (${msg}).`,
-      fix: "Check the TWITCH_REMINDERS_DB D1 binding on michanbot-twitch."
+      fix: "Check the TWITCH_REMINDERS_DB D1 binding on your Twitch Worker."
     };
   }
   if (/not confirmed/i.test(msg)) {
     return {
       reason: "Twitch adapter did not confirm chat delivery.",
-      fix: "Check michanbot-twitch Worker logs and Bot Account authorization in Core."
+      fix: "Check your Twitch Worker logs and Bot Account authorization in Core."
     };
   }
   return {
     reason: `Failed to deliver the reply to Twitch chat (${msg}).`,
-    fix: "Verify Brain's MICHANBOT_TWITCH service binding points to michanbot-twitch and check Bot Account authorization in Core."
+    fix: `Verify Brain's ${twitchBinding} service binding points to your Twitch Worker and check Bot Account authorization in Core.`
   };
 }
 
-function classifyContextFailure(error: unknown): { reason: string; fix: string } {
+function classifyContextFailure(error: unknown, twitchBinding: string): { reason: string; fix: string } {
   if (error instanceof ConfigurationError) {
     const details = describeConfigIssues(error);
     return { reason: details.summary, fix: details.fix };
@@ -564,15 +570,15 @@ function classifyContextFailure(error: unknown): { reason: string; fix: string }
   }
   const msg = safeErrorMessage(error);
   return {
-    reason: `Brain could not assemble context/instructions from michanbot-twitch (${msg}).`,
-    fix: "Verify Platform Instructions are saved in Core and that Brain's MICHANBOT_TWITCH service binding points to this michanbot-twitch Worker."
+    reason: `Brain could not assemble context/instructions from your Twitch Worker (${msg}).`,
+    fix: `Verify Platform Instructions are saved in Core and that Brain's ${twitchBinding} service binding points to your Twitch Worker.`
   };
 }
 
 /**
  * Private RPC for the /admin Debug UI.
  * Runs the full synchronous Twitch reply pipeline (config -> mention gate -> rate limit ->
- * context & persona assembly -> Gemini generation -> live Twitch chat delivery via MICHANBOT_TWITCH)
+ * context & persona assembly -> Gemini generation -> live Twitch chat delivery via TWITCH_SERVICE)
  * without polluting chat_messages memory or mutating viewer_language_state, returning step-by-step
  * diagnostics explaining why the bot succeeded or failed to respond.
  */
@@ -585,6 +591,7 @@ export async function diagnoseTwitchReply(
   const startedAt = nowFn();
   const steps: DiagnosticStep[] = [];
   const modelAttempts: GeminiDiagnosticAttempt[] = [];
+  const twitchBinding = getTwitchServiceBindingName(env);
 
   let botLogin: string | null = null;
   try {
@@ -631,7 +638,7 @@ export async function diagnoseTwitchReply(
       ? describeConfigIssues(error)
       : {
           summary: `Brain configuration error: ${safeErrorMessage(error)}`,
-          fix: "Check michanbot-brain variables, secrets, and bindings in Cloudflare Dashboard."
+          fix: "Check your Brain Worker's variables, secrets, and bindings in Cloudflare Dashboard."
         };
     steps.push({
       id: "brain_config",
@@ -699,7 +706,7 @@ export async function diagnoseTwitchReply(
       ? `Message mentioned @${otherMention[1]}, but Brain's BOT_LOGIN is set to @${botLogin} — so Brain silently ignores it as ordinary chat.`
       : `Message did not mention @${botLogin}, so Brain ignores it as ordinary chat.`;
     const fix = otherMention
-      ? `Update BOT_LOGIN in michanbot-brain to "${otherMention[1].toLowerCase()}" (or update Bot Username in Core) so both Workers match.`
+      ? `Update BOT_LOGIN in your Brain Worker to "${otherMention[1].toLowerCase()}" (or update Bot Username in Core) so both Workers match.`
       : `Include @${botLogin} in the chat message to trigger a reply.`;
     steps.push({
       id: "mention_gate",
@@ -839,7 +846,7 @@ export async function diagnoseTwitchReply(
       durationMs: Math.max(0, nowFn() - step4Start)
     });
   } catch (error) {
-    const details = classifyContextFailure(error);
+    const details = classifyContextFailure(error, twitchBinding);
     steps.push({
       id: "context_assembly",
       label: "Context & Personality Assembly",
@@ -893,7 +900,11 @@ export async function diagnoseTwitchReply(
   // Step 6: Live Twitch chat delivery (Brain -> Twitch deliverReply RPC -> Twitch Helix)
   const step6Start = nowFn();
   try {
-    const delivery = await env.MICHANBOT_TWITCH.deliverReply({
+    const twitch = getTwitchService<TwitchServiceBinding>(env);
+    if (typeof twitch?.deliverReply !== "function") {
+      throw new Error(`Missing ${twitchBinding} service binding`);
+    }
+    const delivery = await twitch.deliverReply({
       platform: "twitch",
       channelId: input.channelId,
       userId: input.userId,
@@ -931,7 +942,7 @@ export async function diagnoseTwitchReply(
       steps
     };
   } catch (error) {
-    const details = classifyDeliveryFailure(error);
+    const details = classifyDeliveryFailure(error, twitchBinding);
     steps.push({
       id: "twitch_delivery",
       label: "Twitch Chat Delivery",

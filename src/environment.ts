@@ -238,9 +238,56 @@ function capture(issues: ConfigurationIssue[], check: () => unknown): void {
   }
 }
 
+export interface BrainConfigKv {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string, options: { expirationTtl: number }): Promise<void>;
+}
+
+export interface BrainConfigKvEnv {
+  BRAIN_CONFIG?: BrainConfigKv;
+  /** Legacy alias retained for backward compatibility with existing deployments. */
+  MICHANBOT_CONFIG?: BrainConfigKv;
+}
+
+export const CONFIG_KV_BINDING_NAMES = ["BRAIN_CONFIG", "MICHANBOT_CONFIG"] as const;
+
+function isValidBinding(binding: unknown, methods: readonly string[]): boolean {
+  return Boolean(
+    binding &&
+    (typeof binding === "object" || typeof binding === "function") &&
+    methods.every(method => typeof (binding as ConfigSource)[method] === "function")
+  );
+}
+
+/**
+ * Resolve Brain's config KV namespace binding, preferring `BRAIN_CONFIG`
+ * and falling back to the legacy `MICHANBOT_CONFIG` binding when present.
+ */
+export function getConfigKv(env: unknown): BrainConfigKv | null {
+  const map = source(env);
+  for (const name of CONFIG_KV_BINDING_NAMES) {
+    const candidate = map[name];
+    if (isValidBinding(candidate, ["get"])) {
+      return candidate as BrainConfigKv;
+    }
+  }
+  return null;
+}
+
+/** Returns the active config KV binding name ("BRAIN_CONFIG" or legacy "MICHANBOT_CONFIG") for diagnostics. */
+export function getConfigKvBindingName(env: unknown): "BRAIN_CONFIG" | "MICHANBOT_CONFIG" {
+  const map = source(env);
+  for (const name of CONFIG_KV_BINDING_NAMES) {
+    if (isValidBinding(map[name], ["get"])) {
+      return name;
+    }
+  }
+  return "BRAIN_CONFIG";
+}
+
 function checkBinding(env: ConfigSource, issues: ConfigurationIssue[], name: string, methods: readonly string[], section: string): void {
   const binding = env[name];
-  if (!binding || (typeof binding !== "object" && typeof binding !== "function") || !methods.every(method => typeof (binding as ConfigSource)[method] === "function")) {
+  if (!isValidBinding(binding, methods)) {
     issues.push({
       name,
       instruction: `Configure the ${name} binding in wrangler.jsonc (${section}) and provision its Cloudflare resource. See docs/CONFIGURATION.md.`
@@ -248,12 +295,32 @@ function checkBinding(env: ConfigSource, issues: ConfigurationIssue[], name: str
   }
 }
 
+function checkConfigKvBinding(env: ConfigSource, issues: ConfigurationIssue[]): void {
+  const primary = env.BRAIN_CONFIG;
+  if (primary !== undefined && primary !== null) {
+    if (!isValidBinding(primary, ["get", "put"])) {
+      issues.push({
+        name: "BRAIN_CONFIG",
+        instruction: "Configure the BRAIN_CONFIG binding in wrangler.jsonc (kv_namespaces) and provision its Cloudflare resource. See docs/CONFIGURATION.md."
+      });
+    }
+    return;
+  }
+  if (isValidBinding(env.MICHANBOT_CONFIG, ["get", "put"])) {
+    return;
+  }
+  issues.push({
+    name: "BRAIN_CONFIG",
+    instruction: "Configure the BRAIN_CONFIG binding in wrangler.jsonc (kv_namespaces) and provision its Cloudflare resource. See docs/CONFIGURATION.md."
+  });
+}
+
 function checkOptionalBinding(env: ConfigSource, issues: ConfigurationIssue[], name: string, methods: readonly string[], section: string): void {
   const binding = env[name];
   if (binding === undefined || binding === null) {
     return;
   }
-  if ((typeof binding !== "object" && typeof binding !== "function") || !methods.every(method => typeof (binding as ConfigSource)[method] === "function")) {
+  if (!isValidBinding(binding, methods)) {
     issues.push({
       name,
       instruction: `Configure the ${name} binding in wrangler.jsonc (${section}) and provision its Cloudflare resource. See docs/CONFIGURATION.md.`
@@ -276,7 +343,7 @@ export function assertBrainEnvironment(value: unknown): void {
   for (const name of Object.keys(moduleValues) as Array<keyof typeof moduleValues>) {
     capture(issues, () => readModuleSelection(env, name));
   }
-  checkBinding(env, issues, "MICHANBOT_CONFIG", ["get", "put"], "kv_namespaces");
+  checkConfigKvBinding(env, issues);
   checkBinding(env, issues, "CHAT_MEMORY_DB", ["prepare"], "d1_databases");
   checkOptionalBinding(env, issues, "USER_RATE_LIMITER", ["limit"], "ratelimits");
   checkOptionalBinding(env, issues, "CHANNEL_RATE_LIMITER", ["limit"], "ratelimits");
@@ -293,10 +360,65 @@ export function assertGenerationEnvironment(value: unknown): void {
   for (const name of ["MODULE_QUOTA", "MODULE_MODEL_SELECTION"] as const) {
     capture(issues, () => readModuleSelection(env, name));
   }
-  checkBinding(env, issues, "MICHANBOT_CONFIG", ["get", "put"], "kv_namespaces");
+  checkConfigKvBinding(env, issues);
   checkOptionalBinding(env, issues, "USER_RATE_LIMITER", ["limit"], "ratelimits");
   checkOptionalBinding(env, issues, "CHANNEL_RATE_LIMITER", ["limit"], "ratelimits");
   if (issues.length) throw new ConfigurationError(issues);
+}
+
+export const TWITCH_SERVICE_BINDING_NAMES = ["TWITCH_SERVICE", "MICHANBOT_TWITCH"] as const;
+
+/**
+ * Resolve Brain's Twitch adapter service binding, preferring `TWITCH_SERVICE`
+ * and falling back to the legacy `MICHANBOT_TWITCH` binding when present.
+ */
+export function getTwitchService<T = Record<string, unknown>>(env: unknown): T | null {
+  const map = source(env);
+  for (const name of TWITCH_SERVICE_BINDING_NAMES) {
+    const candidate = map[name];
+    if (
+      candidate &&
+      (typeof candidate === "object" || typeof candidate === "function")
+    ) {
+      return candidate as T;
+    }
+  }
+  return null;
+}
+
+/** Returns the active Twitch service binding name ("TWITCH_SERVICE" or legacy "MICHANBOT_TWITCH") for diagnostics. */
+export function getTwitchServiceBindingName(env: unknown): "TWITCH_SERVICE" | "MICHANBOT_TWITCH" {
+  const map = source(env);
+  for (const name of TWITCH_SERVICE_BINDING_NAMES) {
+    const candidate = map[name];
+    if (
+      candidate &&
+      (typeof candidate === "object" || typeof candidate === "function")
+    ) {
+      return name;
+    }
+  }
+  return "TWITCH_SERVICE";
+}
+
+function checkTwitchServiceBinding(env: ConfigSource, issues: ConfigurationIssue[]): void {
+  const primary = env.TWITCH_SERVICE;
+  if (primary !== undefined && primary !== null) {
+    if (!isValidBinding(primary, ["deliverReply", "getBrainInstructions"])) {
+      issues.push({
+        name: "TWITCH_SERVICE",
+        instruction: "Configure the TWITCH_SERVICE binding in wrangler.jsonc (services) and provision its Cloudflare resource. See docs/CONFIGURATION.md."
+      });
+    }
+    return;
+  }
+  if (isValidBinding(env.MICHANBOT_TWITCH, ["deliverReply", "getBrainInstructions"])) {
+    return;
+  }
+  issues.push({
+    name: "TWITCH_SERVICE",
+    instruction: "Configure the TWITCH_SERVICE binding in wrangler.jsonc (services) and provision its Cloudflare resource. See docs/CONFIGURATION.md."
+  });
 }
 
 /** Transitional Twitch queue binding, validated only when that queue is used. */
@@ -304,6 +426,6 @@ export function assertLegacyTwitchQueueEnvironment(value: unknown): void {
   assertBrainEnvironment(value);
   const env = source(value);
   const issues: ConfigurationIssue[] = [];
-  checkBinding(env, issues, "MICHANBOT_TWITCH", ["deliverReply", "getBrainInstructions"], "services");
+  checkTwitchServiceBinding(env, issues);
   if (issues.length) throw new ConfigurationError(issues);
 }

@@ -13,7 +13,7 @@ function env() {
     GEMINI_API_KEY: "test-secret",
     MODULE_QUOTA: "gemini-kv",
     MODULE_MODEL_SELECTION: "gemini-quota",
-    MICHANBOT_CONFIG: {
+    BRAIN_CONFIG: {
       get: async key => key === "gemini:persona:core" ? "Cute, honest ExampleBot" : null,
       put: async () => {}
     },
@@ -94,7 +94,7 @@ test("untrusted context is sanitized and not sent automatically", () => {
 test("429 primary model switches to fallback and persists pause", async () => {
   const e = env();
   let paused = 0;
-  e.MICHANBOT_CONFIG.put = async () => { paused++; };
+  e.BRAIN_CONFIG.put = async () => { paused++; };
   const models = [];
   const result = await startContextualReply(base, e, async (url) => {
     models.push(url);

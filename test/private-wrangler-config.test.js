@@ -50,8 +50,8 @@ test("tracked Wrangler example does not contain production resource IDs or secre
   const example = readFileSync(new URL("../wrangler.example.jsonc", import.meta.url), "utf8");
   assert.match(example, /replace-with-your-brain-worker/);
   assert.match(example, /00000000-0000-0000-0000-000000000000/);
-  assert.match(example, /"MICHANBOT_CONFIG"/);
-  assert.match(example, /"MICHANBOT_TWITCH"/);
+  assert.match(example, /"BRAIN_CONFIG"/);
+  assert.match(example, /"TWITCH_SERVICE"/);
   assert.doesNotMatch(example, /"GEMINI_API_KEY"\s*:/);
   assert.doesNotMatch(example, /"ADMIN_API_TOKEN"\s*:/);
   assert.doesNotMatch(example, /"TEST_API_SECRET"\s*:/);
@@ -286,9 +286,9 @@ test("generated bootstrap configuration passes an actual offline Wrangler dry-ru
       `Wrangler dry-run failed on generated bootstrap config:\n${dryRun.stdout}\n${dryRun.stderr}`
     );
     const combinedOutput = `${dryRun.stdout}\n${dryRun.stderr}`;
-    assert.match(combinedOutput, /env\.MICHANBOT_CONFIG/);
+    assert.match(combinedOutput, /env\.BRAIN_CONFIG/);
     assert.match(combinedOutput, /env\.CHAT_MEMORY_DB/);
-    assert.doesNotMatch(combinedOutput, /env\.MICHANBOT_TWITCH/);
+    assert.doesNotMatch(combinedOutput, /env\.TWITCH_SERVICE/);
 
     // Also verify the runBootstrapDeploy orchestrator in --dry-run mode and temp cleanup.
     rmSync(generatedBootstrap, { force: true });

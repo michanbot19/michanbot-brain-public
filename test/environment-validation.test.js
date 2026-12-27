@@ -31,7 +31,7 @@ test("full validation collects all missing required settings and binding instruc
     "BOT_LOGIN",
     "GEMINI_MODEL", "GEMINI_FALLBACK_MODEL", "GEMINI_API_KEY",
     "MODULE_MEMORY", "MODULE_QUOTA",
-    "MICHANBOT_CONFIG", "CHAT_MEMORY_DB",
+    "BRAIN_CONFIG", "CHAT_MEMORY_DB",
     "USER_RATE_LIMITER", "CHANNEL_RATE_LIMITER"
   ]) {
     assert.ok(names.includes(name), name);
@@ -46,12 +46,41 @@ test("full validation collects all missing required settings and binding instruc
   })));
 });
 
+test("legacy MICHANBOT_CONFIG KV binding remains accepted when BRAIN_CONFIG is absent", async () => {
+  const legacyKv = {
+    async get(key) { return key === "gemini:persona:core" ? "legacy core persona" : null; },
+    async put() {}
+  };
+  const legacyEnv = configuredEnv({
+    BRAIN_CONFIG: undefined,
+    MICHANBOT_CONFIG: legacyKv
+  });
+  assert.doesNotThrow(() => assertBrainEnvironment(legacyEnv));
+  assert.doesNotThrow(() => assertGenerationEnvironment(legacyEnv));
+  assert.equal(await getCorePersona(legacyEnv), "legacy core persona");
+
+  const missingPersonaLegacy = configuredEnv({
+    BRAIN_CONFIG: undefined,
+    MICHANBOT_CONFIG: { async get() { return null; }, async put() {} }
+  });
+  await assert.rejects(
+    () => getCorePersona(missingPersonaLegacy),
+    error => {
+      assert.ok(error instanceof ConfigurationError);
+      const issue = error.issues.find(i => i.name === "MICHANBOT_CONFIG:gemini:persona:core");
+      assert.ok(issue);
+      assert.match(issue.instruction, /--binding=MICHANBOT_CONFIG/);
+      return true;
+    }
+  );
+});
+
 test("public GET / returns minimal status without reading KV or leaking configuration names", async () => {
   let kvReads = 0;
   const misconfigured = configuredEnv({
     GEMINI_API_KEY: undefined,
     MODULE_QUOTA: "invalid",
-    MICHANBOT_CONFIG: { async get() { kvReads++; return "persona"; }, async put() {} }
+    BRAIN_CONFIG: { async get() { kvReads++; return "persona"; }, async put() {} }
   });
   const badResponse = await worker.fetch(new Request("https://brain.test/"), misconfigured);
   assert.equal(badResponse.status, 503);
@@ -63,7 +92,7 @@ test("public GET / returns minimal status without reading KV or leaking configur
   assert.equal(kvReads, 0);
 
   const okResponse = await worker.fetch(new Request("https://brain.test/"), configuredEnv({
-    MICHANBOT_CONFIG: { async get() { kvReads++; return "persona"; }, async put() {} }
+    BRAIN_CONFIG: { async get() { kvReads++; return "persona"; }, async put() {} }
   }));
   assert.equal(okResponse.status, 200);
   assert.deepEqual(await okResponse.json(), {
@@ -87,7 +116,7 @@ test("a required setting missing on an eligible Twitch message schedules retry r
   let delivered = 0;
   const env = configuredEnv({
     GEMINI_API_KEY: undefined,
-    MICHANBOT_TWITCH: { async deliverReply() { delivered++; return { delivered: true }; } }
+    TWITCH_SERVICE: { async deliverReply() { delivered++; return { delivered: true }; } }
   });
   const job = {
     body: { version: 1, message: {
@@ -105,7 +134,7 @@ test("a required setting missing on an eligible Twitch message schedules retry r
 
 test("missing personality KV key supplies a configuration repair instruction", async () => {
   const env = configuredEnv({
-    MICHANBOT_CONFIG: { async get() { return null; }, async put() {} }
+    BRAIN_CONFIG: { async get() { return null; }, async put() {} }
   });
   await assert.rejects(
     generateGenericText({ prompt: "Hello", language: "English" }, env),
@@ -115,11 +144,11 @@ test("missing personality KV key supplies a configuration repair instruction", a
 
 test("transitional Twitch queue validation fails closed when getBrainInstructions RPC is missing", async () => {
   const env = configuredEnv({
-    MICHANBOT_TWITCH: { async deliverReply() { return { delivered: true }; } }
+    TWITCH_SERVICE: { async deliverReply() { return { delivered: true }; } }
   });
   assert.throws(
     () => assertLegacyTwitchQueueEnvironment(env),
-    /MICHANBOT_TWITCH.*services/
+    /TWITCH_SERVICE.*services/
   );
   const response = await worker.fetch(new Request("https://brain.test/"), env);
   assert.equal(response.status, 503);
@@ -130,10 +159,23 @@ test("transitional Twitch queue validation fails closed when getBrainInstruction
   });
 });
 
+test("legacy MICHANBOT_TWITCH service binding remains accepted when TWITCH_SERVICE is absent", async () => {
+  const env = configuredEnv({
+    TWITCH_SERVICE: undefined,
+    MICHANBOT_TWITCH: {
+      async deliverReply() { return { delivered: true }; },
+      async getBrainInstructions() { return "Legacy Twitch chat rules"; }
+    }
+  });
+  assert.doesNotThrow(() => assertLegacyTwitchQueueEnvironment(env));
+  const response = await worker.fetch(new Request("https://brain.test/"), env);
+  assert.equal(response.status, 200);
+});
+
 test("getCorePersona checks actual required personality KV content and never falls back to legacy key", async () => {
   const keys = [];
   const env = configuredEnv({
-    MICHANBOT_CONFIG: {
+    BRAIN_CONFIG: {
       async get(key) {
         keys.push(key);
         return key === "gemini:instructions" ? "old twitch-only personality" : null;
@@ -145,9 +187,10 @@ test("getCorePersona checks actual required personality KV content and never fal
     () => getCorePersona(env),
     error => {
       assert.ok(error instanceof ConfigurationError);
-      const persona = error.issues.find(issue => issue.name === "MICHANBOT_CONFIG:gemini:persona:core");
+      const persona = error.issues.find(issue => issue.name === "BRAIN_CONFIG:gemini:persona:core");
       assert.ok(persona);
       assert.match(persona.instruction, /wrangler kv key put/);
+      assert.match(persona.instruction, /--binding=BRAIN_CONFIG/);
       assert.match(persona.instruction, /--remote/);
       return true;
     }
@@ -160,8 +203,8 @@ test("a missing core persona retries Twitch Queue without Gemini or delivery and
   const logs = [];
   const env = configuredEnv({
     MODULE_MEMORY: "disabled",
-    MICHANBOT_CONFIG: { async get() { return null; }, async put() {} },
-    MICHANBOT_TWITCH: {
+    BRAIN_CONFIG: { async get() { return null; }, async put() {} },
+    TWITCH_SERVICE: {
       async getBrainInstructions() { return "Twitch chat rules"; },
       async deliverReply() { calls.push("delivered"); return { delivered: true }; }
     }
@@ -183,5 +226,5 @@ test("a missing core persona retries Twitch Queue without Gemini or delivery and
     console.error = previous;
   }
   assert.deepEqual(calls, [["retry", { delaySeconds: 30 }]]);
-  assert.ok(logs.some(line => line.includes("MICHANBOT_CONFIG:gemini:persona:core") && line.includes("wrangler kv key put")));
+  assert.ok(logs.some(line => line.includes("BRAIN_CONFIG:gemini:persona:core") && line.includes("wrangler kv key put")));
 });

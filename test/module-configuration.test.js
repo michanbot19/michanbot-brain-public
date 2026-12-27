@@ -83,8 +83,8 @@ test("invalid memory config causes structured queue retry without sending a repl
   let called = 0;
   await processQueuedMessage(job, configuredEnv({
     MODULE_MEMORY: "bad-provider",
-    MICHANBOT_CONFIG: { async get() { called++; return null; }, async put() {} },
-    MICHANBOT_TWITCH: { async deliverReply() { called++; } }
+    BRAIN_CONFIG: { async get() { called++; return null; }, async put() {} },
+    TWITCH_SERVICE: { async deliverReply() { called++; } }
   }));
   assert.equal(called, 0);
   assert.deepEqual(job.actions, [["retry", { delaySeconds: 30 }]]);
@@ -99,7 +99,7 @@ test("invalid cleanup config fails closed instead of silently processing chat", 
   await processQueuedMessage(job, configuredEnv({
     MODULE_MEMORY: "disabled",
     MODULE_MEMORY_CLEANUP: "invalid",
-    MICHANBOT_TWITCH: { async deliverReply() { delivered++; } }
+    TWITCH_SERVICE: { async deliverReply() { delivered++; } }
   }));
   assert.equal(delivered, 0);
   assert.deepEqual(job.actions, [["retry", { delaySeconds: 30 }]]);

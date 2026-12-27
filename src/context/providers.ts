@@ -1,4 +1,5 @@
 import type { GenerationEnvironment, ReplyLanguage } from "../generation-types.ts";
+import { getTwitchService, type BrainConfigKvEnv } from "../environment.ts";
 import type { NormalizedMessage } from "../utils.ts";
 import { CONFIG } from "../config.ts";
 import { logBotEvent } from "../diagnostics.ts";
@@ -42,7 +43,7 @@ export interface TwitchContextRpcBinding {
 
 /** Internal Brain provider: reads the platform-agnostic core persona from KV. */
 export function createCorePersonaProvider(
-  env: Pick<GenerationEnvironment, "MICHANBOT_CONFIG">
+  env: BrainConfigKvEnv
 ): ContextProvider<void> {
   return {
     id: BRAIN_CORE_PERSONA_POLICY.authorizedSource,
@@ -64,9 +65,9 @@ export function createCorePersonaProvider(
 }
 
 /**
- * On-demand Twitch instructions provider via Brain's private MICHANBOT_TWITCH
- * service binding. Prefers the v1 getContextEntries() RPC and falls back
- * seamlessly to legacy getBrainInstructions() during rolling deployments.
+ * On-demand Twitch instructions provider via Brain's private TWITCH_SERVICE
+ * (or legacy MICHANBOT_TWITCH) service binding. Prefers the v1 getContextEntries()
+ * RPC and falls back seamlessly to legacy getBrainInstructions() during rolling deployments.
  */
 export function createTwitchInstructionsProvider(
   env: GenerationEnvironment,
@@ -78,7 +79,7 @@ export function createTwitchInstructionsProvider(
     policy: "required",
     allowedTypes: TWITCH_RPC_INSTRUCTIONS_POLICY.allowedTypes,
     async collect() {
-      const twitch = env.MICHANBOT_TWITCH as TwitchContextRpcBinding | undefined;
+      const twitch = getTwitchService<TwitchContextRpcBinding>(env);
       if (typeof twitch?.getContextEntries === "function") {
         const rawEntries = await twitch.getContextEntries();
         return withContextFailureLog("twitch.getContextEntries", rawEntries, () => {
@@ -97,7 +98,7 @@ export function createTwitchInstructionsProvider(
 
       if (typeof twitch?.getBrainInstructions !== "function") {
         throw new Error(
-          "Twitch adapter does not expose getBrainInstructions(). Deploy a compatible michanbot-twitch version."
+          "Twitch adapter does not expose getBrainInstructions(). Deploy a compatible Twitch adapter version."
         );
       }
 

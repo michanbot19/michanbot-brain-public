@@ -49,11 +49,11 @@ function createBrainEnv(overrides = {}) {
     MODULE_TWITCH_REPLY: "gemini",
     MODULE_MODEL_SELECTION: "gemini-quota",
     MODULE_QUOTA: "gemini-kv",
-    MICHANBOT_CONFIG: createMockKv({
+    BRAIN_CONFIG: createMockKv({
       "gemini:persona:core": "SECRET_CORE_PERSONA_TEXT_DO_NOT_LEAK"
     }),
     CHAT_MEMORY_DB: createMockDb(),
-    MICHANBOT_TWITCH: {
+    TWITCH_SERVICE: {
       async getBrainInstructions() {
         return "SECRET_TWITCH_INSTRUCTIONS_TEXT";
       },
@@ -128,6 +128,16 @@ test("getBrainHealthDiagnostics reports healthy Brain without leaking secrets or
   assert.equal(serialized.includes("SECRET_CORE_PERSONA_TEXT"), false);
 });
 
+test("getBrainHealthDiagnostics supports legacy MICHANBOT_CONFIG binding when BRAIN_CONFIG is absent", async () => {
+  const env = createBrainEnv({
+    BRAIN_CONFIG: undefined,
+    MICHANBOT_CONFIG: createMockKv({ "gemini:persona:core": "Legacy persona text" })
+  });
+  const report = await getBrainHealthDiagnostics(env);
+  assert.equal(report.ok, true);
+  assert.ok(report.checks.every(c => c.status === "ok"));
+});
+
 test("getBrainHealthDiagnostics flags missing GEMINI_API_KEY, missing core persona, and daily quota pauses", async () => {
   const now = Date.now();
   const kv = createMockKv({
@@ -136,7 +146,7 @@ test("getBrainHealthDiagnostics flags missing GEMINI_API_KEY, missing core perso
   });
   const env = createBrainEnv({
     GEMINI_API_KEY: "",
-    MICHANBOT_CONFIG: kv,
+    BRAIN_CONFIG: kv,
     CHAT_MEMORY_DB: createMockDb({ failSql: "chat_messages", errorMessage: "D1_ERROR: no such table: chat_messages" })
   });
 
@@ -157,7 +167,7 @@ test("getBrainHealthDiagnostics flags missing GEMINI_API_KEY, missing core perso
 test("getBrainHealthDiagnostics warns when primary model is paused and fallback is ready", async () => {
   const now = Date.now();
   const env = createBrainEnv({
-    MICHANBOT_CONFIG: createMockKv({
+    BRAIN_CONFIG: createMockKv({
       "gemini:persona:core": "Persona text",
       "gemini_quota_pause:gemini-primary": JSON.stringify({ reason: "rate", resumeAt: now + 45_000 })
     })
@@ -248,7 +258,7 @@ test("diagnoseTwitchReply explains Gemini 401/404/422/429 errors clearly without
     }), { status: 429 });
 
     const envQuota = createBrainEnv({
-      MICHANBOT_CONFIG: createMockKv({
+      BRAIN_CONFIG: createMockKv({
         "gemini:persona:core": "Persona",
         "gemini_quota_pause:gemini-primary": JSON.stringify({ reason: "daily", resumeAt: now + 3600_000 })
       })
@@ -274,7 +284,7 @@ test("diagnoseTwitchReply explains Twitch chat delivery drop_reason and succeeds
 
     // Delivery dropped by Twitch (e.g. follower-only / banned)
     const droppedEnv = createBrainEnv({
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch instructions"; },
         async deliverReply() {
           throw new Error("Twitch chat delivery failed: HTTP 200 (msg_rejected_mandatory)");
@@ -291,7 +301,7 @@ test("diagnoseTwitchReply explains Twitch chat delivery drop_reason and succeeds
     // Full end-to-end success
     const deliveredPayloads = [];
     const okEnv = createBrainEnv({
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch instructions"; },
         async deliverReply(payload) {
           deliveredPayloads.push(payload);
@@ -309,6 +319,24 @@ test("diagnoseTwitchReply explains Twitch chat delivery drop_reason and succeeds
     assert.equal(deliveredPayloads.length, 1);
     assert.equal(deliveredPayloads[0].text, "Hello streamer! Everything works!");
     assert.ok(ok.steps.every(s => s.status === "ok"));
+
+    // Legacy MICHANBOT_TWITCH service binding fallback end-to-end
+    const legacyDelivered = [];
+    const legacyEnv = createBrainEnv({
+      TWITCH_SERVICE: undefined,
+      MICHANBOT_TWITCH: {
+        async getBrainInstructions() { return "Legacy Twitch instructions"; },
+        async deliverReply(payload) {
+          legacyDelivered.push(payload);
+          return { delivered: true, duplicate: false, twitchMessageId: "legacy-sent-7" };
+        }
+      }
+    });
+    const legacyResult = await diagnoseTwitchReply(sampleTwitchMessage(), legacyEnv);
+    assert.equal(legacyResult.ok, true);
+    assert.equal(legacyResult.delivered, true);
+    assert.equal(legacyResult.twitchMessageId, "legacy-sent-7");
+    assert.equal(legacyDelivered.length, 1);
   } finally {
     globalThis.fetch = originalFetch;
   }

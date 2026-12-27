@@ -106,7 +106,7 @@ test("1-click redemption bypasses @mention, skips chat memory write, uses user h
           };
         }
       },
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async deliverReply(payload) {
           delivered.push(payload);
@@ -151,7 +151,7 @@ test("redemption with viewer text input detects input language, sanitizes prompt
   try {
     const env = configuredEnv({
       MODULE_MEMORY: "disabled",
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async deliverReply() { return { delivered: true, duplicate: false }; }
       }
@@ -207,7 +207,7 @@ test("redemption enforces rate limits and retries via queue on temporary Gemini 
     const rateLimitedEnv = configuredEnv({
       MODULE_MEMORY: "disabled",
       USER_RATE_LIMITER: { async limit() { return { success: false }; } },
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async deliverReply() { throw new Error("must not deliver when rate limited"); }
       }
@@ -219,7 +219,7 @@ test("redemption enforces rate limits and retries via queue on temporary Gemini 
 
     const retryEnv = configuredEnv({
       MODULE_MEMORY: "disabled",
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async deliverReply() { throw new Error("must not deliver on 503"); }
       }
@@ -270,7 +270,7 @@ test("1-click redemption ignores other viewers' English chat and defaults to Tha
           };
         }
       },
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async deliverReply() { return { delivered: true, duplicate: false }; }
       }
@@ -323,7 +323,7 @@ test("1-click redemption still uses redeemer's own past English/Japanese convers
           };
         }
       },
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async deliverReply() { return { delivered: true, duplicate: false }; }
       }

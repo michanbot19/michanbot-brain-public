@@ -6,7 +6,7 @@ Originally, Brain's `gemini:instructions` combined the bot's core personality wi
 
 ## `gemini:persona:core` (Brain KV)
 
-Keep your character's full reusable identity and behavioral rules in `MICHANBOT_CONFIG` under `gemini:persona:core`:
+Keep your character's full reusable identity and behavioral rules in `BRAIN_CONFIG` *(or legacy `MICHANBOT_CONFIG`)* under `gemini:persona:core`:
 
 - Character identity: nicknames, pronouns, tone, and speaking style
 - Personality balance: moods, opinions, gentle humor, and kindness

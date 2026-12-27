@@ -10,8 +10,9 @@ Brain keeps a rolling, privacy-first buffer of recent Twitch chat in Cloudflare 
 - **What is NOT saved:** Channel Points redemptions, Follower Greetings, `/admin → Debug` test messages, and **the bot's own outgoing replies** (which Twitch EventSub normalization filters out by `botId`).
 - **Context window per reply:** Loads up to **20 messages** from the last **5 minutes** in the same channel (excluding the triggering message).
 - **Wider language lookup:** When language detection needs user history, Brain can inspect up to **10 messages** from that viewer within the **24-hour** read cutoff.
+- **Automatic table setup:** Brain automatically creates `chat_messages` and its indexes (`CREATE TABLE IF NOT EXISTS`) on first D1 access (memoized per Worker isolate), so browser-setup users do not need to run SQL migrations manually. Versioned SQL files under `migrations/` remain available for CLI workflows.
 - **Automatic cleanup:** A daily Cron (`0 18 * * *` UTC) deletes `chat_messages` older than 24 hours (so physical rows are purged within ~48 hours) and deletes `viewer_language_state` rows untouched for more than **180 days**.
-- **Graceful degradation:** Chat memory is optional. If D1 is temporarily unavailable or unmigrated, Brain logs a warning and still generates replies without historical context.
+- **Graceful degradation:** Chat memory is optional. If D1 is temporarily unavailable, Brain logs a warning and still generates replies without historical context.
 
 ## Configuration & defaults
 

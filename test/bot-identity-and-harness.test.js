@@ -37,7 +37,7 @@ test("Twitch ! commands are ignored even when the bot is mentioned", async () =>
       MODULE_MEMORY: "disabled",
       USER_RATE_LIMITER: { async limit() { rateLimiterCalls++; return { success: true }; } },
       CHANNEL_RATE_LIMITER: { async limit() { rateLimiterCalls++; return { success: true }; } },
-      MICHANBOT_TWITCH: {
+      TWITCH_SERVICE: {
         async getBrainInstructions() { return "Twitch rules"; },
         async deliverReply() { delivered++; return { delivered: true }; }
       }
