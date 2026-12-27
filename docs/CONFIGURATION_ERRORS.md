@@ -21,7 +21,7 @@ Run the commands in your `michanbot-brain` checkout directory, using the correct
 | Missing/invalid item | Fix |
 | --- | --- |
 | `GEMINI_API_KEY` | Deploy Brain first, then run `npx wrangler secret put GEMINI_API_KEY` |
-| `BOT_LOGIN` | Set `vars.BOT_LOGIN` in `wrangler.jsonc` to your Twitch Bot Account's lowercase handle (1–25 letters, digits, or underscores) matching `michanbot-twitch` (`/setup`, `/admin`, or `TWITCH_BOT_LOGIN`) |
+| `BOT_LOGIN` *(legacy queue only)* | Optional for standalone Brain (`michanbot-twitch` passes `botLogin` per RPC call); if set in `vars`, must be a valid 1–25 char lowercase Twitch handle |
 | `GEMINI_MODEL` | Set `vars.GEMINI_MODEL` to a model your Gemini account can use in `wrangler.jsonc` |
 | `GEMINI_FALLBACK_MODEL` | Set `vars.GEMINI_FALLBACK_MODEL` explicitly (may equal the primary model) |
 | `MODULE_MEMORY` / `MODULE_MEMORY_CLEANUP` | Set each to `d1` or `disabled` in `wrangler.jsonc` `vars` (no silent runtime defaults) |
@@ -36,7 +36,7 @@ Run the commands in your `michanbot-brain` checkout directory, using the correct
 | `LANGUAGE_ADAPTATION_COLD_START_INTRO_ENABLED` *(optional)* | Omit (defaults to `"true"`) or set to `"true"` / `"false"` |
 | `BRAIN_CONFIG` | Configure `kv_namespaces` binding (`BRAIN_CONFIG`; legacy `MICHANBOT_CONFIG` also accepted) and provision the KV namespace |
 | `CHAT_MEMORY_DB` | Configure `d1_databases` with your database; apply migrations (`npx wrangler d1 migrations apply CHAT_MEMORY_DB --remote`) or let Brain auto-create tables on first use |
-| `TWITCH_SERVICE` | Configure `services` binding (`TWITCH_SERVICE`; legacy `MICHANBOT_TWITCH` also accepted) to your Twitch Worker implementing `deliverReply()`, `getContextEntries()` / `getBrainInstructions()`, and `getViewerBroadcastLanguage()` |
+| `TWITCH_SERVICE` *(legacy queue only)* | Not required for standalone one-way `Twitch → Brain` deployments; only validated when Brain's legacy Queue consumer is used (`TWITCH_SERVICE` or legacy `MICHANBOT_TWITCH`) |
 | `USER_RATE_LIMITER` / `CHANNEL_RATE_LIMITER` *(optional)* | Optional `ratelimits` bindings in `wrangler.jsonc`; if configured, must expose `.limit()` |
 | `BRAIN_CONFIG:gemini:persona:core` | Upload a platform-neutral core persona into `BRAIN_CONFIG` KV |
 

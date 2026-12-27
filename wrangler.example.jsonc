@@ -11,17 +11,6 @@
   "workers_dev": false,
   "preview_urls": false,
   "keep_vars": true,
-  "queues": {
-    "consumers": [
-      {
-        "queue": "replace-with-your-reply-queue",
-        "max_batch_size": 1,
-        "max_batch_timeout": 5,
-        "max_retries": 3,
-        "retry_delay": 0
-      }
-    ]
-  },
   "triggers": { "crons": ["0 18 * * *"] },
   "observability": {
     "enabled": true,
@@ -48,12 +37,6 @@
       "id": "00000000000000000000000000000000"
     }
   ],
-  "services": [
-    {
-      "binding": "TWITCH_SERVICE",
-      "service": "replace-with-your-twitch-worker"
-    }
-  ],
   "ratelimits": [
     {
       "name": "USER_RATE_LIMITER",
@@ -73,12 +56,8 @@
     }
   ],
   "vars": {
-    // Replace all placeholder values with your own bot handle and Gemini model IDs.
+    // Replace all placeholder values with your own Gemini model IDs.
     // Do NOT deploy unmodified placeholders.
-    // BOT_LOGIN must match your Twitch Bot Account's lowercase username (the same bot
-    // username configured in michanbot-twitch via /setup, /admin, or TWITCH_BOT_LOGIN).
-    // Updating Twitch accounts in /admin does NOT update Brain's BOT_LOGIN automatically.
-    "BOT_LOGIN": "replace-with-your-bot-login",
     "GEMINI_MODEL": "replace-with-your-primary-model",
     "GEMINI_FALLBACK_MODEL": "replace-with-your-fallback-model",
     // Fallback reply language when no language signal exists: "English", "Thai", or "Japanese"

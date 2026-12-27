@@ -1,6 +1,6 @@
 import { readModuleSelection } from "../environment.ts";
 import { selectModule } from "./registry.ts";
-import { generateReply } from "../gemini.ts";
+import { generateReply, type GenerateReplyOptions } from "../gemini.ts";
 
 /**
  * Required Twitch reply generation interface. Memory is supplied by the
@@ -29,7 +29,7 @@ export interface GeneratedReply {
 }
 
 export interface ReplyGenerator {
-  generate(input: TwitchReplyInput): Promise<GeneratedReply>;
+  generate(input: TwitchReplyInput, options?: GenerateReplyOptions): Promise<GeneratedReply>;
 }
 
 export interface ReplyEnvironment {
@@ -38,7 +38,7 @@ export interface ReplyEnvironment {
 }
 
 export type GenerateReplyHandler =
-  (input: TwitchReplyInput, env: any) => Promise<GeneratedReply>;
+  (input: TwitchReplyInput, env: any, options?: GenerateReplyOptions) => Promise<GeneratedReply>;
 
 /**
  * Allowlisted, statically bundled implementations. No arbitrary code loading.
@@ -46,8 +46,8 @@ export type GenerateReplyHandler =
  */
 export function createTwitchReplyModule(
   env: ReplyEnvironment,
-  generator: GenerateReplyHandler = async (input, env) => {
-    const result = await generateReply(input, env);
+  generator: GenerateReplyHandler = async (input, env, options) => {
+    const result = await generateReply(input, env, options);
     if (typeof result?.text !== "string" || !result.text.trim()) {
       throw new Error("Reply generator returned no text");
     }
@@ -59,8 +59,8 @@ export function createTwitchReplyModule(
 ): ReplyGenerator {
   const implementations: Record<string, ReplyGenerator> = {
     gemini: {
-      generate(input) {
-        return generator(input, env);
+      generate(input, options) {
+        return generator(input, env, options);
       }
     }
   };

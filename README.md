@@ -73,7 +73,7 @@ Creates your own **private** GitHub repository containing your non-secret `wrang
 
 ### Option B: CLI-based setup *(Wrangler CLI for developers)*
 
-Clones the repository locally, keeps your `wrangler.jsonc` **git-ignored** (`npm run setup`), and deploys with `npm run deploy:bootstrap` followed by `npm run deploy`. See the **[Developer / CLI Setup Guide](docs/SETUP_GUIDE.md)**.
+Clones the repository locally, keeps your `wrangler.jsonc` **git-ignored** (`npm run setup`), and deploys Brain standalone in a single step with `npm run deploy`. See the **[Developer / CLI Setup Guide](docs/SETUP_GUIDE.md)**.
 
 ---
 

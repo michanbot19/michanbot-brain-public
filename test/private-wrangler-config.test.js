@@ -46,12 +46,14 @@ function offlineWranglerEnv() {
   return env;
 }
 
-test("tracked Wrangler example does not contain production resource IDs or secret values", () => {
+test("tracked Wrangler example is standalone and does not contain production resource IDs or secret values", () => {
   const example = readFileSync(new URL("../wrangler.example.jsonc", import.meta.url), "utf8");
   assert.match(example, /replace-with-your-brain-worker/);
   assert.match(example, /00000000-0000-0000-0000-000000000000/);
   assert.match(example, /"BRAIN_CONFIG"/);
-  assert.match(example, /"TWITCH_SERVICE"/);
+  assert.doesNotMatch(example, /"services"\s*:/);
+  assert.doesNotMatch(example, /"queues"\s*:/);
+  assert.doesNotMatch(example, /"BOT_LOGIN"\s*:/);
   assert.doesNotMatch(example, /"GEMINI_API_KEY"\s*:/);
   assert.doesNotMatch(example, /"ADMIN_API_TOKEN"\s*:/);
   assert.doesNotMatch(example, /"TEST_API_SECRET"\s*:/);

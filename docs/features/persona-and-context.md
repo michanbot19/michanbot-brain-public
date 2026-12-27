@@ -33,7 +33,7 @@ Brain assembles every Gemini prompt from strictly separated trust tiers so your 
 - **AI output is probabilistic:** Prompt framing strongly mitigates prompt injection, rule drift, and participant mix-ups, but LLM responses are not 100% deterministic and can occasionally be cut short near the 250-character / 250-token cap.
 - **Best-effort participant attribution without nickname storage:** Original recipient detection relies on the leading `@username` prefix in the replied-to message (such as Twitch delivery's `@username ` prefix on bot replies) and recent short-term chat history—there is no separate nickname or identity-resolution database, so unprefixed messages or ambiguous multi-viewer nicknames may cause the bot to omit names or occasionally misread third-party references.
 - **Safety blocks drop silently:** If Gemini returns an empty response or blocks output for safety (`finishReason: SAFETY` / `PROHIBITED_CONTENT`), Brain treats it as non-retryable and drops the reply rather than posting an error in chat.
-- **Private Worker only:** Brain disables `workers_dev` and `preview_urls` and only accepts calls via Cloudflare Queues and private Service Bindings.
+- **Private Worker only:** Brain disables `workers_dev` and `preview_urls` and only accepts calls via private Service Bindings (and legacy Cloudflare Queues during transitional cutovers).
 
 ## Related docs
 

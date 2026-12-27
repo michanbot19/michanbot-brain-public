@@ -500,13 +500,25 @@ export async function executeGeminiTwitchRequest(
   );
 }
 
-async function callGemini(env: GenerationEnvironment, input: NormalizedMessage): Promise<GeneratedText> {
+export interface GenerateReplyOptions {
+  readonly botLogin?: unknown;
+  readonly platformContextEntries?: unknown;
+  readonly platformInstructions?: string;
+}
+
+async function callGemini(
+  env: GenerationEnvironment,
+  input: NormalizedMessage,
+  options: GenerateReplyOptions = {}
+): Promise<GeneratedText> {
   const requestBody = JSON.stringify(
     await assembleTwitchReplyRequest({
       env,
       input,
-      botLogin: env.BOT_LOGIN,
-      defaultLanguage: readDefaultLanguage(env)
+      botLogin: options.botLogin ?? env.BOT_LOGIN,
+      defaultLanguage: readDefaultLanguage(env),
+      platformContextEntries: options.platformContextEntries,
+      platformInstructions: options.platformInstructions
     })
   );
 
@@ -517,7 +529,11 @@ async function callGemini(env: GenerationEnvironment, input: NormalizedMessage):
 // PUBLIC GENERATION INTERFACE
 // ============================================================
 
-export async function generateReply(input: unknown, env: GenerationEnvironment): Promise<GeneratedText> {
+export async function generateReply(
+  input: unknown,
+  env: GenerationEnvironment,
+  options: GenerateReplyOptions = {}
+): Promise<GeneratedText> {
   const message = normalizeMessage(input);
   assertGenerationEnvironment(env);
 
@@ -525,5 +541,5 @@ export async function generateReply(input: unknown, env: GenerationEnvironment):
     messageId: message.messageId
   });
 
-  return callGemini(env, message);
+  return callGemini(env, message, options);
 }

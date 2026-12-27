@@ -21,18 +21,27 @@ import {
   type BrainHealthDiagnostics,
   type BrainTwitchReplyDiagnostic
 } from "./debug.ts";
+import {
+  processTwitchMessage,
+  finalizeTwitchDelivery,
+  type TwitchMessageRpcInput,
+  type TwitchMessageRpcResult,
+  type FinalizeTwitchDeliveryInput
+} from "./twitch-rpc.ts";
 
 // ============================================================
 // SHARED BRAIN ENTRYPOINT
 //
 // Preserves:
-// - Existing HTTP routes
-// - Queue consumer
+// - Existing HTTP readiness route
 // - Daily D1 memory cleanup
+// - Legacy Queue consumer (kept for rolling production cutover)
 //
-// Adds:
-// - Private, platform-neutral generateText() RPC
-// - Private diagnostics RPCs for the /admin Debug UI
+// Private RPCs:
+// - processTwitchMessage() / finalizeTwitchDelivery() (one-way Twitch orchestration)
+// - startContextualReply() / finishContextualReply() (Discord contextual turns)
+// - generateText() (platform-neutral text generation)
+// - getHealthDiagnostics() / diagnoseTwitchReply() (/admin Debug UI)
 //
 // No Twitch reminder or scheduling knowledge.
 // ============================================================
@@ -65,6 +74,15 @@ export default class MiChanBotBrain
         this.ctx
       );
     }
+  }
+
+  // One-way Twitch adapter orchestration RPCs (Twitch owns Queue production & consumption).
+  async processTwitchMessage(input: TwitchMessageRpcInput): Promise<TwitchMessageRpcResult> {
+    return processTwitchMessage(input, this.env);
+  }
+
+  async finalizeTwitchDelivery(input: FinalizeTwitchDeliveryInput): Promise<{ readonly ok: boolean }> {
+    return finalizeTwitchDelivery(input, this.env);
   }
 
   // Additive opt-in RPCs; existing Twitch handlers and generateText are unchanged.

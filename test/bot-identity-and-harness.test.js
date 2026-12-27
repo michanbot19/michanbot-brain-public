@@ -3,17 +3,18 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { isTwitchMention, stripBotMentions } from "../src/utils.ts";
 import { detectReplyLanguage } from "../src/gemini.ts";
-import { normalizeBotLogin, assertBrainEnvironment } from "../src/environment.ts";
+import { normalizeBotLogin, assertBrainEnvironment, assertLegacyTwitchQueueEnvironment } from "../src/environment.ts";
 import { processQueuedMessage } from "../src/queue.ts";
 import { configuredEnv } from "./helpers/config.js";
 import { runLocalHarness } from "../examples/local-harness.mjs";
 
-test("BOT_LOGIN fails closed when unset or malformed and supports custom bot handles", () => {
+test("BOT_LOGIN fails closed when malformed, is optional for standalone Brain, and required for legacy Queue", () => {
   assert.throws(() => normalizeBotLogin(undefined), /BOT_LOGIN.*wrangler\.jsonc/);
   assert.throws(() => normalizeBotLogin("  "), /BOT_LOGIN.*wrangler\.jsonc/);
   assert.throws(() => normalizeBotLogin("invalid handle with spaces!"), /BOT_LOGIN/);
-  assert.throws(() => assertBrainEnvironment(configuredEnv({ BOT_LOGIN: undefined })), /BOT_LOGIN/);
+  assert.doesNotThrow(() => assertBrainEnvironment(configuredEnv({ BOT_LOGIN: undefined })));
   assert.throws(() => assertBrainEnvironment(configuredEnv({ BOT_LOGIN: "bad handle!" })), /BOT_LOGIN/);
+  assert.throws(() => assertLegacyTwitchQueueEnvironment(configuredEnv({ BOT_LOGIN: undefined })), /BOT_LOGIN/);
 
   assert.equal(normalizeBotLogin("@Custom_Bot1"), "custom_bot1");
   assert.throws(() => isTwitchMention("@example_bot hello", undefined), /BOT_LOGIN/);

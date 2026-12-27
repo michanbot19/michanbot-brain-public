@@ -64,6 +64,17 @@ export function normalizeBotLogin(rawLogin: unknown): string {
   return trimmed.toLowerCase();
 }
 
+/** Validate and normalize an optional BOT_LOGIN handle (returns null when omitted). */
+export function normalizeOptionalBotLogin(rawLogin: unknown): string | null {
+  if (rawLogin === undefined || rawLogin === null) {
+    return null;
+  }
+  if (typeof rawLogin === "string" && !rawLogin.trim()) {
+    return null;
+  }
+  return normalizeBotLogin(rawLogin);
+}
+
 import type { ReplyLanguage } from "./generation-types.ts";
 import { ALLOWED_REPLY_LANGUAGES, DEFAULT_FALLBACK_LANGUAGE, isReplyLanguage } from "./language.ts";
 import {
@@ -335,7 +346,7 @@ function checkOptionalBinding(env: ConfigSource, issues: ConfigurationIssue[], n
 export function assertBrainEnvironment(value: unknown): void {
   const env = source(value);
   const issues: ConfigurationIssue[] = [];
-  capture(issues, () => normalizeBotLogin(env.BOT_LOGIN));
+  capture(issues, () => normalizeOptionalBotLogin(env.BOT_LOGIN));
   capture(issues, () => readLanguageAdaptationConfig(env));
   for (const name of [...modelVars, "GEMINI_API_KEY"]) {
     capture(issues, () => readRequiredEnv(env, name));
@@ -421,11 +432,14 @@ function checkTwitchServiceBinding(env: ConfigSource, issues: ConfigurationIssue
   });
 }
 
-/** Transitional Twitch queue binding, validated only when that queue is used. */
+/** Transitional Twitch queue binding, validated only when Brain's legacy Queue consumer is used. */
 export function assertLegacyTwitchQueueEnvironment(value: unknown): void {
-  assertBrainEnvironment(value);
   const env = source(value);
   const issues: ConfigurationIssue[] = [];
+  capture(issues, () => assertBrainEnvironment(value));
+  if (!issues.some(issue => issue.name === "BOT_LOGIN")) {
+    capture(issues, () => normalizeBotLogin(env.BOT_LOGIN));
+  }
   checkTwitchServiceBinding(env, issues);
   if (issues.length) throw new ConfigurationError(issues);
 }

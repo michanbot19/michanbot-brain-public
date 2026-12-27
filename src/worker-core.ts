@@ -1,6 +1,5 @@
 import {
   assertBrainEnvironment,
-  assertLegacyTwitchQueueEnvironment,
   readLanguageAdaptationConfig,
   type BrainConfigKvEnv
 } from "./environment.ts";
@@ -34,7 +33,7 @@ const workerCore: BrainWorkerCore = {
       try {
         // Configuration readiness check only: validates required bindings and vars without
         // reading KV/D1, leaking missing setting names, or proving live Gemini/Twitch connectivity.
-        assertLegacyTwitchQueueEnvironment(env);
+        assertBrainEnvironment(env);
         return jsonResponse({
           status: "online",
           service: "michanbot-brain",

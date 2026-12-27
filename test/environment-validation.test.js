@@ -28,7 +28,6 @@ test("full validation collects all missing required settings and binding instruc
   assert.ok(caught instanceof ConfigurationError);
   const names = caught.issues.map(issue => issue.name);
   for (const name of [
-    "BOT_LOGIN",
     "GEMINI_MODEL", "GEMINI_FALLBACK_MODEL", "GEMINI_API_KEY",
     "MODULE_MEMORY", "MODULE_QUOTA",
     "BRAIN_CONFIG", "CHAT_MEMORY_DB",
@@ -36,11 +35,14 @@ test("full validation collects all missing required settings and binding instruc
   ]) {
     assert.ok(names.includes(name), name);
   }
+  assert.ok(!names.includes("BOT_LOGIN"));
   assert.ok(!names.includes("MICHANBOT_TOKENS"));
   assert.ok(caught.issues.every(issue => issue.instruction.includes("wrangler") || issue.instruction.includes("docs/CONFIGURATION.md")));
 
-  // Absent rate limiters degrade gracefully without blocking Brain or Discord
+  // Absent rate limiters, BOT_LOGIN, and TWITCH_SERVICE degrade cleanly for standalone Brain
   assert.doesNotThrow(() => assertBrainEnvironment(configuredEnv({
+    BOT_LOGIN: undefined,
+    TWITCH_SERVICE: undefined,
     USER_RATE_LIMITER: undefined,
     CHANNEL_RATE_LIMITER: undefined
   })));
@@ -142,7 +144,7 @@ test("missing personality KV key supplies a configuration repair instruction", a
   );
 });
 
-test("transitional Twitch queue validation fails closed when getBrainInstructions RPC is missing", async () => {
+test("transitional Twitch queue validation fails closed when getBrainInstructions RPC or BOT_LOGIN is missing", async () => {
   const env = configuredEnv({
     TWITCH_SERVICE: { async deliverReply() { return { delivered: true }; } }
   });
@@ -150,10 +152,17 @@ test("transitional Twitch queue validation fails closed when getBrainInstruction
     () => assertLegacyTwitchQueueEnvironment(env),
     /TWITCH_SERVICE.*services/
   );
-  const response = await worker.fetch(new Request("https://brain.test/"), env);
-  assert.equal(response.status, 503);
+  assert.throws(
+    () => assertLegacyTwitchQueueEnvironment(configuredEnv({ BOT_LOGIN: undefined })),
+    /BOT_LOGIN/
+  );
+  const response = await worker.fetch(new Request("https://brain.test/"), configuredEnv({
+    BOT_LOGIN: undefined,
+    TWITCH_SERVICE: undefined
+  }));
+  assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
-    status: "unavailable",
+    status: "online",
     service: "michanbot-brain",
     readiness: "configuration"
   });

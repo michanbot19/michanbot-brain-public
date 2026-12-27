@@ -58,7 +58,7 @@ Brain maps `(calling transport / authorized provider identity, entry.type)` to a
 | Entrypoint / Transport | Authorized `source` | Allowed `type`s | Trust Tier |
 | --- | --- | --- | --- |
 | Internal Core Persona (`brain.persona`) | `brain.persona` | `platform_instructions` | `core_instruction` |
-| Twitch private RPC (`TWITCH_SERVICE` / legacy `MICHANBOT_TWITCH`) | `twitch` | `platform_instructions` | `platform_instruction` |
+| Twitch private RPC (`processTwitchMessage` `platformContextEntries`, or legacy `TWITCH_SERVICE`) | `twitch` | `platform_instructions` | `platform_instruction` |
 | Twitch Queue message `contextEntries` | `twitch` | `platform_context`, `supplementary_context` | `trusted_metadata` (sanitized) |
 | Generic RPC `generateText` (`platform: "twitch"`) | `twitch` | `platform_instructions` | `platform_instruction` |
 | Generic RPC `generateText` (`platform: "discord"`) | `discord` | `platform_instructions` | `platform_instruction` |
@@ -70,7 +70,7 @@ Brain maps `(calling transport / authorized provider identity, entry.type)` to a
 Key security properties enforced by Brain:
 
 1. **No cross-platform injection**: `source: "discord"` is rejected on Twitch paths, and `source: "twitch"` is rejected on Discord paths (including `startContextualReply` / `finishContextualReply`, even if a caller sets `platform: "twitch"`).
-2. **No instruction smuggling through queues or history**: Twitch Queue messages cannot supply `platform_instructions` (those must come from the `TWITCH_SERVICE` service binding RPC). `conversation_history` and `observation` always receive `trustTier: "untrusted_data"` and can never be placed into `systemInstruction`.
+2. **No instruction smuggling through queues or history**: Twitch Queue message `contextEntries` cannot supply `platform_instructions` (those must come via the separate trusted `platformContextEntries` field on the private `processTwitchMessage()` RPC, or legacy `TWITCH_SERVICE` RPC). `conversation_history` and `observation` always receive `trustTier: "untrusted_data"` and can never be placed into `systemInstruction`.
 3. **No ambiguous dual-format smuggling**: When a transitional caller supplies both a legacy field (e.g., `platformInstructions`, `supplementaryContext`, `messages`) and the corresponding v1 `contextEntries` item, Brain deduplicates them only when they match and fails closed (`ContextAuthorizationError`) if they conflict.
 
 ## 4. Backward Compatibility & Safe Deployment Sequence
