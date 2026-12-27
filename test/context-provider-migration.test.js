@@ -27,14 +27,14 @@ const DISCORD_INST = "DISCORD_INSTRUCTIONS_FIXTURE";
 function makeBaseEnv(twitchOverrides = {}) {
   return configuredEnv({
     BOT_LOGIN: "example_bot",
-    MICHANBOT_CONFIG: {
+    BRAIN_CONFIG: {
       async get(key) {
         if (key === "gemini:persona:core") return CORE;
         return null;
       },
       async put() {}
     },
-    MICHANBOT_TWITCH: {
+    TWITCH_SERVICE: {
       async getBrainInstructions() {
         return TWITCH_INST;
       },

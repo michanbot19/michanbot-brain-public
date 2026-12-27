@@ -7,7 +7,7 @@ In this step you will write your bot's core personality so it knows how to speak
 ## 1. Add your core personality in Cloudflare KV
 
 1. Open [examples/sample-persona.txt](../../examples/sample-persona.txt) in another browser tab to use as a starting template.
-2. In **Cloudflare Dashboard**, go to **Storage & Databases → Workers KV** and click your `MICHANBOT_CONFIG` namespace from Step 2.
+2. Open **Workers KV** at <https://dash.cloudflare.com/?to=/:account/workers/kv/namespaces> *(sidebar: **Storage & databases → Workers KV**)* and click your Brain config KV namespace from Step 2 (e.g. `my-bot-config`).
 3. Open the **KV Pairs** tab and click **Add entry** (or fill in the Key/Value boxes):
    - **Key:** `gemini:persona:core` *(must match this exact name)*
    - **Value:** Paste the starter text from `examples/sample-persona.txt` and customize your bot's name, tone, and speaking style.

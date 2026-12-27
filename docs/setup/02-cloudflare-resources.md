@@ -2,7 +2,7 @@
 
 > **Browser-based deployment workflow** · **Estimated time:** ~15–20 minutes · **Tools needed:** Cloudflare Dashboard + GitHub in your browser.
 
-In this step you will click through Cloudflare Dashboard to create Brain's storage, apply the SQL migration files, and create your `wrangler.jsonc` inside your private GitHub repository.
+In this step you will click through Cloudflare Dashboard to create Brain's storage and create your `wrangler.jsonc` inside your private GitHub repository.
 
 ## 1. Create 3 resources in Cloudflare Dashboard
 
@@ -10,29 +10,25 @@ Sign in to <https://dash.cloudflare.com/> and create these three items:
 
 ### A. Create a Queue *(passes messages between Twitch and Brain)*
 
-1. In the left sidebar, open **Storage & Databases → Queues**.
+1. Open **Queues**: <https://dash.cloudflare.com/?to=/:account/workers/queues> *(sidebar: **Compute & AI → Queues** — click **Enable Queues** if prompted)*.
 2. Click **Create queue**.
 3. Enter a name like `my-bot-replies` and click **Create queue**.
 4. **Save this exact Queue name**—you will reuse the same Queue when setting up `michanbot-twitch` later (do not create a second one).
 
 ### B. Create a KV Namespace *(stores your bot's core personality)*
 
-1. In the left sidebar, open **Storage & Databases → Workers KV**.
+1. Open **Workers KV**: <https://dash.cloudflare.com/?to=/:account/workers/kv/namespaces> *(sidebar: **Storage & databases → Workers KV**)*.
 2. Click **Create instance** (or **Create a namespace**).
-3. Name it `MICHANBOT_CONFIG` and click **Create**.
+3. Name it something generic like `my-bot-config` *(any display name works—Brain connects by Namespace ID, while `"binding": "BRAIN_CONFIG"` in `wrangler.jsonc` stays unchanged)* and click **Create**.
 4. Copy its **Namespace ID** (a 32-character ID) and save it in your notes.
 
-### C. Create a D1 Database *(stores short-term chat memory)*
+### C. Create a D1 SQLite Database *(stores short-term chat memory)*
 
-1. In the left sidebar, open **Storage & Databases → D1 SQL Database**.
+1. Open **D1 SQLite Database**: <https://dash.cloudflare.com/?to=/:account/workers/d1> *(sidebar: **Storage & databases → D1 SQLite Database**)*.
 2. Click **Create Database**.
 3. Name it `my-bot-chat-memory` and click **Create**.
 4. Copy its **Database ID** (looks like `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`) and save it in your notes.
-5. While still on your new database page, open the **Console** tab and run the repository's two SQL migration files **in order** (these files are the single source of truth for Brain's D1 schema):
-   1. Open [`migrations/0001_chat_messages.sql`](../../migrations/0001_chat_messages.sql) in your GitHub repository, click **Copy raw file**, paste it into the D1 **Console**, and click **Execute**.
-   2. Open [`migrations/0002_viewer_language_state.sql`](../../migrations/0002_viewer_language_state.sql) in your GitHub repository, click **Copy raw file**, paste it into the D1 **Console**, and click **Execute**.
-
-*(You should see a success message for each file—both the `chat_messages` memory table and optional `viewer_language_state` language adaptation table are now ready!)*
+   *(No SQL commands needed—`michanbot-brain` creates its own database tables (`chat_messages` and `viewer_language_state`) automatically on first use!)*
 
 ## 2. Create your `wrangler.jsonc` in your private GitHub repo
 
@@ -48,7 +44,7 @@ Sign in to <https://dash.cloudflare.com/> and create these three items:
 | `name` | A name for your Brain Worker (e.g. `"my-bot-brain"`) |
 | `d1_databases[0].database_name` | Your D1 database name from Step 1C (e.g. `"my-bot-chat-memory"`) |
 | `d1_databases[0].database_id` | Your D1 Database ID copied in Step 1C |
-| `kv_namespaces[0].id` | Your KV Namespace ID copied in Step 1B |
+| `kv_namespaces[0].id` | Your KV Namespace ID copied in Step 1B *(keep `"binding": "BRAIN_CONFIG"` unchanged)* |
 | `vars.BOT_LOGIN` | Your Twitch **Bot Account's** lowercase username (e.g. `"my_twitch_bot"`). **Must match** the Bot Username you save in `michanbot-twitch` (`/setup`, `/admin`, or `TWITCH_BOT_LOGIN`)—changing accounts in Twitch `/admin` does **not** update Brain's `BOT_LOGIN` automatically. |
 | `vars.GEMINI_MODEL` | Your primary Gemini model ID from Step 1 |
 | `vars.GEMINI_FALLBACK_MODEL` | Your backup Gemini model ID from Step 1 |
@@ -68,7 +64,6 @@ Sign in to <https://dash.cloudflare.com/> and create these three items:
 ## Quick check before Step 3
 
 - [ ] Your Queue, KV namespace, and D1 database all appear in Cloudflare Dashboard
-- [ ] You executed both `migrations/0001_chat_messages.sql` and `migrations/0002_viewer_language_state.sql` in the D1 **Console** tab without errors
 - [ ] Your private GitHub repo now has a `wrangler.jsonc` file with **no** `replace-with-...` or `00000000...` placeholders left, and with `services`, `queues`, and `triggers` temporarily omitted for the initial bootstrap deploy
 
 **Next:** [Step 3 — Set Your Bot's Core Personality](03-persona-and-secrets.md) *(~10–15 min)*

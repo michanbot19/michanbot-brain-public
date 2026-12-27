@@ -44,13 +44,13 @@
   ],
   "kv_namespaces": [
     {
-      "binding": "MICHANBOT_CONFIG",
+      "binding": "BRAIN_CONFIG",
       "id": "00000000000000000000000000000000"
     }
   ],
   "services": [
     {
-      "binding": "MICHANBOT_TWITCH",
+      "binding": "TWITCH_SERVICE",
       "service": "replace-with-your-twitch-worker"
     }
   ],

@@ -53,7 +53,7 @@ function makeEnv({ sqlCalls, delivered, userHistory = [] }) {
         };
       }
     },
-    MICHANBOT_TWITCH: {
+    TWITCH_SERVICE: {
       async getBrainInstructions() { return "Twitch rules"; },
       async deliverReply(payload) {
         delivered.push(payload);

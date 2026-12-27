@@ -34,17 +34,17 @@ Run the commands in your `michanbot-brain` checkout directory, using the correct
 | `LANGUAGE_ADAPTATION_BROADCAST_LOOKUP_ENABLED` *(optional)* | Omit (defaults to `"true"`) or set to `"true"` / `"false"` |
 | `LANGUAGE_ADAPTATION_BROADCAST_CACHE_TTL_SECONDS` *(optional)* | Omit (defaults to `604800`) or set to an integer `>= 60` |
 | `LANGUAGE_ADAPTATION_COLD_START_INTRO_ENABLED` *(optional)* | Omit (defaults to `"true"`) or set to `"true"` / `"false"` |
-| `MICHANBOT_CONFIG` | Configure `kv_namespaces` binding and provision the KV namespace |
-| `CHAT_MEMORY_DB` | Configure `d1_databases` with your database; apply migrations (`npx wrangler d1 migrations apply CHAT_MEMORY_DB --remote`) |
-| `MICHANBOT_TWITCH` | Configure `services` binding to your Twitch Worker implementing `deliverReply()`, `getContextEntries()` / `getBrainInstructions()`, and `getViewerBroadcastLanguage()` |
+| `BRAIN_CONFIG` | Configure `kv_namespaces` binding (`BRAIN_CONFIG`; legacy `MICHANBOT_CONFIG` also accepted) and provision the KV namespace |
+| `CHAT_MEMORY_DB` | Configure `d1_databases` with your database; apply migrations (`npx wrangler d1 migrations apply CHAT_MEMORY_DB --remote`) or let Brain auto-create tables on first use |
+| `TWITCH_SERVICE` | Configure `services` binding (`TWITCH_SERVICE`; legacy `MICHANBOT_TWITCH` also accepted) to your Twitch Worker implementing `deliverReply()`, `getContextEntries()` / `getBrainInstructions()`, and `getViewerBroadcastLanguage()` |
 | `USER_RATE_LIMITER` / `CHANNEL_RATE_LIMITER` *(optional)* | Optional `ratelimits` bindings in `wrangler.jsonc`; if configured, must expose `.limit()` |
-| `MICHANBOT_CONFIG:gemini:persona:core` | Upload a platform-neutral core persona into `MICHANBOT_CONFIG` KV |
+| `BRAIN_CONFIG:gemini:persona:core` | Upload a platform-neutral core persona into `BRAIN_CONFIG` KV |
 
 To set the shared core persona (save the UTF-8 text in `core-persona.txt` outside Git):
 
 ```sh
 npx wrangler kv key put "gemini:persona:core" \
-  --binding=MICHANBOT_CONFIG \
+  --binding=BRAIN_CONFIG \
   --path=./core-persona.txt \
   --remote
 ```

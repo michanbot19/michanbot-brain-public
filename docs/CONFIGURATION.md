@@ -8,17 +8,17 @@ MiChanBot Brain does not silently select model names, module implementations or 
 
 ## Required setup for the transitional Brain Worker
 
-The shared Brain persona and Twitch-specific instructions live in separate resources. **Do not deploy while the old Twitch-specific `gemini:instructions` key is your only personality key.** Before deploying, provision the following KV value in `MICHANBOT_CONFIG` and the separate adapter secrets:
+The shared Brain persona and Twitch-specific instructions live in separate resources. **Do not deploy while the old Twitch-specific `gemini:instructions` key is your only personality key.** Before deploying, provision the following KV value in `BRAIN_CONFIG` and the separate adapter secrets:
 
 - `gemini:persona:core` — **shared character identity, values, language policy, safety and interests**. Keep platform-specific claims (live stream status, screen watching, Twitch emotes) out of the core persona.
-- **Twitch-only instructions live in the Twitch adapter's `TWITCH_CONFIG` KV namespace** (under key `instructions`). Brain fetches them via `MICHANBOT_TWITCH.getContextEntries()` / `getBrainInstructions()`. No Twitch persona KV key is required in Brain.
+- **Twitch-only instructions live in the Twitch adapter's `TWITCH_CONFIG` KV namespace** (under key `instructions`). Brain fetches them via `TWITCH_SERVICE.getContextEntries()` / `getBrainInstructions()` *(legacy `MICHANBOT_TWITCH` binding also supported)*. No Twitch persona KV key is required in Brain.
 
 A missing key is a configuration error. The deprecated `gemini:instructions` is **never read as a fallback**.
 
 For fresh open-source installations, you can start from the neutral sample persona in [`examples/sample-persona.txt`](../examples/sample-persona.txt). For existing accounts, retrieve and review your saved prompt privately, split it as described in [PERSONA_MIGRATION.md](PERSONA_MIGRATION.md), then upload each file to KV. Example command:
 
 ```sh
-npx wrangler kv key put --binding MICHANBOT_CONFIG "gemini:persona:core" --path=./examples/sample-persona.txt --remote
+npx wrangler kv key put --binding BRAIN_CONFIG "gemini:persona:core" --path=./examples/sample-persona.txt --remote
 ```
 
 Never commit private prompt contents or tokens. Verify your Wrangler version supports the shown command flags; alternatively configure the keys from Cloudflare's dashboard.
@@ -57,7 +57,7 @@ Cold-start multilingual adaptation is gated behind an opt-in configuration flag 
 | `LANGUAGE_ADAPTATION_ENABLED` | `"false"` | Set to `"true"` to enable cold-start language adaptation (viewer language state, public Twitch `broadcaster_language` hints, and one-time natural bridge introductions) |
 | `DEFAULT_LANGUAGE` | `"Thai"` | Fallback channel language when no language signal exists (`Thai`, `English`, or `Japanese`) |
 | `LANGUAGE_ADAPTATION_BRIDGE_LANGUAGE` | `"en"` | ISO 639-1 code or language name used for the short cold-start invitation when response language is unconfirmed |
-| `LANGUAGE_ADAPTATION_BROADCAST_LOOKUP_ENABLED` | `"true"` | When `"true"`, lazily queries `MICHANBOT_TWITCH.getViewerBroadcastLanguage()` (`GET /helix/channels`) only when current message and established viewer language are unavailable |
+| `LANGUAGE_ADAPTATION_BROADCAST_LOOKUP_ENABLED` | `"true"` | When `"true"`, lazily queries `TWITCH_SERVICE.getViewerBroadcastLanguage()` (`GET /helix/channels`) only when current message and established viewer language are unavailable |
 | `LANGUAGE_ADAPTATION_BROADCAST_CACHE_TTL_SECONDS` | `"604800"` | Cache TTL (in seconds, minimum `60`, default 7 days) for viewer broadcast language lookups |
 | `LANGUAGE_ADAPTATION_COLD_START_INTRO_ENABLED` | `"true"` | When `"true"`, includes a natural one-time bridge-language introduction on unconfirmed cold-start replies |
 
@@ -66,9 +66,9 @@ Apply `migrations/0002_viewer_language_state.sql` (`npx wrangler d1 migrations a
 ## Bindings
 
 **Required bindings:**
-- `MICHANBOT_CONFIG`: KV namespace storing the platform-neutral core persona (`gemini:persona:core`) and Gemini quota pause markers.
+- `BRAIN_CONFIG`: KV namespace storing the platform-neutral core persona (`gemini:persona:core`) and Gemini quota pause markers. *(Legacy `MICHANBOT_CONFIG` binding remains supported as a backward-compatible fallback for existing deployments.)*
 - `CHAT_MEMORY_DB`: D1 database (checked unconditionally by `assertBrainEnvironment` for HTTP `/`, Queue, and scheduled cleanup; RPC-only generation methods work without it).
-- `MICHANBOT_TWITCH`: Service binding to your Twitch adapter Worker exposing `deliverReply()`, `deliverDiagnosticFailure()`, `getContextEntries()` / `getBrainInstructions()`, and `getViewerBroadcastLanguage()`.
+- `TWITCH_SERVICE`: Service binding to your Twitch adapter Worker exposing `deliverReply()`, `deliverDiagnosticFailure()`, `getContextEntries()` / `getBrainInstructions()`, and `getViewerBroadcastLanguage()`. *(Legacy `MICHANBOT_TWITCH` binding remains supported as a backward-compatible fallback for existing deployments.)*
 
 **Optional bindings:**
 - `USER_RATE_LIMITER`: Cloudflare Workers Rate Limiting binding (`ratelimits`) enforcing per-user generation cooldowns (for example 10 requests / 60s per `platform:channelId:userId`). If omitted, per-user rate limiting is skipped cleanly.

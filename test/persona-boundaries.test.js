@@ -14,7 +14,7 @@ function makeEnv() {
   return {
     keys,
     env: configuredEnv({
-      MICHANBOT_CONFIG: {
+      BRAIN_CONFIG: {
         async get(key) {
           keys.push(key);
           if (key === "gemini:persona:core") return CORE;
@@ -43,7 +43,7 @@ test("temporary Twitch queue composes core with private adapter RPC instructions
 
 test("missing core instructions fail without reading deprecated KV key", async () => {
   const keys = [];
-  const env = { MICHANBOT_CONFIG: { async get(key) { keys.push(key); return key === "gemini:instructions" ? "old stream prompt" : null; } } };
+  const env = { BRAIN_CONFIG: { async get(key) { keys.push(key); return key === "gemini:instructions" ? "old stream prompt" : null; } } };
   await assert.rejects(getCorePersona(env), /gemini:persona:core.*docs\/CONFIGURATION.md/);
   assert.deepEqual(keys, ["gemini:persona:core"]);
 });

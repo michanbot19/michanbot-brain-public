@@ -1,6 +1,6 @@
 # Brain memory & module architecture
 
-Brain's Twitch Queue consumer validates normalized messages, loads short-term D1 memory (when enabled), fetches platform context from `michanbot-twitch` over the private service binding, calls Gemini with quota-aware model fallback, and delivers replies via `MICHANBOT_TWITCH.deliverReply()`. Message deduplication is owned by `michanbot-twitch` (in D1 `twitch_message_dedup`).
+Brain's Twitch Queue consumer validates normalized messages, loads short-term D1 memory (when enabled), fetches platform context from `michanbot-twitch` over the private service binding, calls Gemini with quota-aware model fallback, and delivers replies via `TWITCH_SERVICE.deliverReply()` *(legacy `MICHANBOT_TWITCH` binding also supported)*. Message deduplication is owned by `michanbot-twitch` (in D1 `twitch_message_dedup`).
 
 ## Module configuration
 

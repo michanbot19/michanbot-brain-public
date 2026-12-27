@@ -9,7 +9,7 @@ function env() {
     MODULE_QUOTA: "gemini-kv",
     GEMINI_MODEL: "primary-model",
     GEMINI_FALLBACK_MODEL: "fallback-model",
-    MICHANBOT_CONFIG: {
+    BRAIN_CONFIG: {
       get: async key => values.get(key) ?? null,
       put: async (key, value, options) => {
         values.set(key, value);
@@ -91,7 +91,7 @@ test("invalid or disabled quota selection fails closed", () => {
 test("KV errors propagate; quota checks are never silently ignored", async () => {
   const quota = createQuotaModule({
     MODULE_QUOTA: "gemini-kv",
-    MICHANBOT_CONFIG: { get: async () => { throw new Error("KV down"); } }
+    BRAIN_CONFIG: { get: async () => { throw new Error("KV down"); } }
   });
   await assert.rejects(quota.getPause("primary-model"), /KV down/);
 });

@@ -1,6 +1,7 @@
 import {
   assertLegacyTwitchQueueEnvironment,
   ConfigurationError,
+  getTwitchService,
   readLanguageAdaptationConfig
 } from "./environment.ts";
 
@@ -66,36 +67,40 @@ export interface ViewerBroadcastLanguageRpcResult {
 import type { ContextEntry } from "./context/types.ts";
 import { ContextAuthorizationError } from "./context/types.ts";
 
+export interface TwitchServiceBinding {
+  getBrainInstructions(): Promise<string>;
+  getContextEntries?(): Promise<readonly ContextEntry[]>;
+  getViewerBroadcastLanguage?(input: {
+    userId: string;
+  }): Promise<ViewerBroadcastLanguageRpcResult | null>;
+  deliverReply(input: {
+    platform: string;
+    channelId: string;
+    userId: string;
+    username: string;
+    messageId: string;
+    text: string;
+  }): Promise<{ delivered?: boolean; duplicate?: boolean; twitchMessageId?: string | null } | null>;
+  deliverDiagnosticFailure?(input: {
+    platform: string;
+    channelId: string;
+    userId: string;
+    username: string;
+    messageId: string;
+    stage: string;
+    reason: string;
+    detail?: string | null;
+    status?: number;
+    retryable?: boolean;
+  }): Promise<{ delivered?: boolean; skipped?: boolean; reason?: string } | null>;
+}
+
 export interface BrainQueueEnvironment extends MemoryEnvironment, ReplyEnvironment, RateLimitEnvironment {
   readonly BOT_LOGIN?: string;
   readonly CHAT_MEMORY_DB?: ViewerStateDatabase;
-  readonly MICHANBOT_TWITCH: {
-    getBrainInstructions(): Promise<string>;
-    getContextEntries?(): Promise<readonly ContextEntry[]>;
-    getViewerBroadcastLanguage?(input: {
-      userId: string;
-    }): Promise<ViewerBroadcastLanguageRpcResult | null>;
-    deliverReply(input: {
-      platform: string;
-      channelId: string;
-      userId: string;
-      username: string;
-      messageId: string;
-      text: string;
-    }): Promise<{ delivered?: boolean; duplicate?: boolean; twitchMessageId?: string | null } | null>;
-    deliverDiagnosticFailure?(input: {
-      platform: string;
-      channelId: string;
-      userId: string;
-      username: string;
-      messageId: string;
-      stage: string;
-      reason: string;
-      detail?: string | null;
-      status?: number;
-      retryable?: boolean;
-    }): Promise<{ delivered?: boolean; skipped?: boolean; reason?: string } | null>;
-  };
+  readonly TWITCH_SERVICE?: TwitchServiceBinding;
+  /** Legacy alias retained for backward compatibility with existing deployments. */
+  readonly MICHANBOT_TWITCH?: TwitchServiceBinding;
 }
 
 export interface ProcessQueuedMessageOptions {
@@ -339,11 +344,12 @@ async function notifyDiagnosticFailure(
     readonly retryable?: boolean;
   }
 ): Promise<void> {
-  if (typeof env.MICHANBOT_TWITCH?.deliverDiagnosticFailure !== "function") {
+  const twitch = getTwitchService<TwitchServiceBinding>(env);
+  if (typeof twitch?.deliverDiagnosticFailure !== "function") {
     return;
   }
   try {
-    await env.MICHANBOT_TWITCH.deliverDiagnosticFailure({
+    await twitch.deliverDiagnosticFailure({
       platform: input.platform,
       channelId: input.channelId,
       userId: input.userId,
@@ -620,13 +626,14 @@ export async function processQueuedMessage(
             Number.isFinite(viewerState.broadcastLanguageFetchedAt);
           cacheStatus = wasPreviouslyFetched ? "expired" : "miss";
 
-          if (typeof env.MICHANBOT_TWITCH.getViewerBroadcastLanguage !== "function") {
+          const twitchForLookup = getTwitchService<TwitchServiceBinding>(env);
+          if (typeof twitchForLookup?.getViewerBroadcastLanguage !== "function") {
             cacheStatus = "bypass";
             broadcastLookupFallbackReason = "twitch_rpc_unavailable";
           } else {
             let lookupResult: ViewerBroadcastLanguageRpcResult | null = null;
             try {
-              lookupResult = await env.MICHANBOT_TWITCH.getViewerBroadcastLanguage({
+              lookupResult = await twitchForLookup.getViewerBroadcastLanguage({
                 userId: input.userId
               });
             } catch (lookupError) {
@@ -774,8 +781,16 @@ export async function processQueuedMessage(
       messageId
     });
 
+    const twitch = getTwitchService<TwitchServiceBinding>(env);
+    if (typeof twitch?.deliverReply !== "function") {
+      throw new ConfigurationError([{
+        name: "TWITCH_SERVICE",
+        instruction: "Configure the TWITCH_SERVICE binding in wrangler.jsonc (services) and provision its Cloudflare resource. See docs/CONFIGURATION.md."
+      }]);
+    }
+
     const delivery =
-      await env.MICHANBOT_TWITCH.deliverReply({
+      await twitch.deliverReply({
         platform: input.platform,
         channelId: input.channelId,
         userId: input.userId,

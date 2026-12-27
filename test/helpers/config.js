@@ -11,11 +11,11 @@ export function configuredEnv(overrides = {}) {
     MODULE_MODEL_SELECTION: "gemini-quota",
     MODULE_QUOTA: "gemini-kv",
     CHAT_MEMORY_DB: { prepare() { throw new Error("D1 test stub should not be called"); } },
-    MICHANBOT_CONFIG: {
+    BRAIN_CONFIG: {
       async get(key) { return key === "gemini:persona:core" ? "test personality" : null; },
       async put() {}
     },
-    MICHANBOT_TWITCH: { async deliverReply() { return { delivered: true }; }, async getBrainInstructions() { return "Twitch chat rules"; } },
+    TWITCH_SERVICE: { async deliverReply() { return { delivered: true }; }, async getBrainInstructions() { return "Twitch chat rules"; } },
     USER_RATE_LIMITER: { async limit() { return { success: true }; } },
     CHANNEL_RATE_LIMITER: { async limit() { return { success: true }; } },
     ...overrides

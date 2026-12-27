@@ -4,7 +4,7 @@ import { createModelSelectionModule } from "../src/modules/model-selection.ts";
 
 test("default selection retains primary/fallback order and original pause lookups", async () => {
   const env = { MODULE_MODEL_SELECTION: "gemini-quota", MODULE_QUOTA: "gemini-kv", GEMINI_MODEL: "primary", GEMINI_FALLBACK_MODEL: "fallback",
-    MICHANBOT_CONFIG: { get: async () => null } };
+    BRAIN_CONFIG: { get: async () => null } };
   const selector = createModelSelectionModule(env);
   assert.deepEqual(selector.candidates(), ["primary", "fallback"]);
   assert.equal(await selector.getPause("primary"), null);

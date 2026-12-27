@@ -10,7 +10,7 @@ function env() {
     writes,
     GEMINI_MODEL: "primary",
     GEMINI_FALLBACK_MODEL: "fallback",
-    MICHANBOT_CONFIG: {
+    BRAIN_CONFIG: {
       async get(key) { return kv.get(key) ?? null; },
       async put(key, value, options) {
         writes.push({ key, value, options });
@@ -83,6 +83,19 @@ test("RetryInfo and daily quota parsing preserve their classifications", () => {
 
 test("KV outages still propagate rather than allowing untracked requests", async () => {
   await assert.rejects(typedQuota.getModelPause({
-    MICHANBOT_CONFIG: { async get() { throw new Error("KV unavailable"); } }
+    BRAIN_CONFIG: { async get() { throw new Error("KV unavailable"); } }
   }, "primary"), /KV unavailable/);
+});
+
+test("quota pause reads and writes fall back to legacy MICHANBOT_CONFIG binding", async () => {
+  const store = new Map();
+  const legacyEnv = {
+    MICHANBOT_CONFIG: {
+      async get(key) { return store.get(key) ?? null; },
+      async put(key, value) { store.set(key, value); }
+    }
+  };
+  await typedQuota.pauseModel(legacyEnv, "primary", "rate", 60);
+  const pause = await typedQuota.getModelPause(legacyEnv, "primary");
+  assert.equal(pause?.reason, "rate");
 });

@@ -6,8 +6,8 @@ Now you will connect your private GitHub copy of `michanbot-brain` to Cloudflare
 
 ## 1. Deploy from GitHub in Cloudflare Dashboard (first-time bootstrap deploy)
 
-1. In **Cloudflare Dashboard**, open **Compute (Workers) → Workers & Pages**.
-2. Click **Create** → **Workers** → **Import a repository** *(connect your GitHub account if prompted and grant access to your private `michanbot-brain` repo)*.
+1. Open **Workers & Pages**: <https://dash.cloudflare.com/?to=/:account/workers-and-pages> *(sidebar: **Compute & AI → Workers & Pages**)*.
+2. Click **Create application** → **From Git repository** → **Connect GitHub** *(connect your GitHub account if prompted and grant access to your private `michanbot-brain` repo)*.
 3. Select your private `michanbot-brain` repository.
 4. Keep the default deploy command (`npx wrangler deploy`) and click **Deploy**.
    - Because Step 2 temporarily omitted `services`, `queues`, and `triggers` for this first deploy (matching the CLI `npm run deploy:bootstrap` step), Cloudflare creates your Brain Worker cleanly without activating Twitch delivery, Queue consumption, or daily Cron cleanup before `michanbot-twitch` exists.
@@ -15,7 +15,7 @@ Now you will connect your private GitHub copy of `michanbot-brain` to Cloudflare
 
 ## 2. Add your Gemini API key as a Secret
 
-1. Open your Brain Worker in **Workers & Pages**.
+1. Open your Brain Worker in **Workers & Pages** (<https://dash.cloudflare.com/?to=/:account/workers-and-pages>).
 2. Go to **Settings → Variables and Secrets** and click **Add**.
 3. Set:
    - **Type:** `Secret`
@@ -47,13 +47,13 @@ Because Cloudflare checks Service Bindings on deploy, follow this exact order so
   "triggers": { "crons": ["0 18 * * *"] },
   "services": [
     {
-      "binding": "MICHANBOT_TWITCH",
+      "binding": "TWITCH_SERVICE",
       "service": "my-bot-twitch"
     }
   ],
 ```
 
-3. Commit the change, then open your **Brain Worker** in **Cloudflare Dashboard → Compute (Workers) → Workers & Pages → Builds** (or **Deployments**) and **confirm the new build/deployment succeeded and is active** (with `MICHANBOT_TWITCH`, the Queue consumer, and the daily cleanup Cron listed under **Settings → Bindings** / **Trigger Events**). Only after confirming a successful Brain deployment should you finish the `/setup` wizard and EventSub registration in `michanbot-twitch`!
+3. Commit the change, then open your **Brain Worker** in **Cloudflare Dashboard → Compute & AI → Workers & Pages → Builds** (or **Deployments**) and **confirm the new build/deployment succeeded and is active** (with `TWITCH_SERVICE`, the Queue consumer, and the daily cleanup Cron listed under **Settings → Bindings** / **Trigger Events**). Only after confirming a successful Brain deployment should you finish the `/setup` wizard and EventSub registration in `michanbot-twitch`!
    - **Never repeat the bootstrap omission on an already-live Brain Worker**—removing `services`, `queues`, or `triggers` from a live deployment disconnects Twitch delivery and queue processing.
 
 ---
