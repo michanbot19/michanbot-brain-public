@@ -36,7 +36,7 @@ test("full validation collects all missing required settings and binding instruc
     assert.ok(names.includes(name), name);
   }
   assert.ok(!names.includes("BOT_LOGIN"));
-  assert.ok(!names.includes("MICHANBOT_TOKENS"));
+  assert.ok(!names.includes("TWITCH_TOKENS"));
   assert.ok(caught.issues.every(issue => issue.instruction.includes("wrangler") || issue.instruction.includes("docs/CONFIGURATION.md")));
 
   // Absent rate limiters, BOT_LOGIN, and TWITCH_SERVICE degrade cleanly for standalone Brain
@@ -46,35 +46,6 @@ test("full validation collects all missing required settings and binding instruc
     USER_RATE_LIMITER: undefined,
     CHANNEL_RATE_LIMITER: undefined
   })));
-});
-
-test("legacy MICHANBOT_CONFIG KV binding remains accepted when BRAIN_CONFIG is absent", async () => {
-  const legacyKv = {
-    async get(key) { return key === "gemini:persona:core" ? "legacy core persona" : null; },
-    async put() {}
-  };
-  const legacyEnv = configuredEnv({
-    BRAIN_CONFIG: undefined,
-    MICHANBOT_CONFIG: legacyKv
-  });
-  assert.doesNotThrow(() => assertBrainEnvironment(legacyEnv));
-  assert.doesNotThrow(() => assertGenerationEnvironment(legacyEnv));
-  assert.equal(await getCorePersona(legacyEnv), "legacy core persona");
-
-  const missingPersonaLegacy = configuredEnv({
-    BRAIN_CONFIG: undefined,
-    MICHANBOT_CONFIG: { async get() { return null; }, async put() {} }
-  });
-  await assert.rejects(
-    () => getCorePersona(missingPersonaLegacy),
-    error => {
-      assert.ok(error instanceof ConfigurationError);
-      const issue = error.issues.find(i => i.name === "MICHANBOT_CONFIG:gemini:persona:core");
-      assert.ok(issue);
-      assert.match(issue.instruction, /--binding=MICHANBOT_CONFIG/);
-      return true;
-    }
-  );
 });
 
 test("public GET / returns minimal status without reading KV or leaking configuration names", async () => {
@@ -166,19 +137,6 @@ test("transitional Twitch queue validation fails closed when getBrainInstruction
     service: "michanbot-brain",
     readiness: "configuration"
   });
-});
-
-test("legacy MICHANBOT_TWITCH service binding remains accepted when TWITCH_SERVICE is absent", async () => {
-  const env = configuredEnv({
-    TWITCH_SERVICE: undefined,
-    MICHANBOT_TWITCH: {
-      async deliverReply() { return { delivered: true }; },
-      async getBrainInstructions() { return "Legacy Twitch chat rules"; }
-    }
-  });
-  assert.doesNotThrow(() => assertLegacyTwitchQueueEnvironment(env));
-  const response = await worker.fetch(new Request("https://brain.test/"), env);
-  assert.equal(response.status, 200);
 });
 
 test("getCorePersona checks actual required personality KV content and never falls back to legacy key", async () => {

@@ -256,11 +256,9 @@ export interface BrainConfigKv {
 
 export interface BrainConfigKvEnv {
   BRAIN_CONFIG?: BrainConfigKv;
-  /** Legacy alias retained for backward compatibility with existing deployments. */
-  MICHANBOT_CONFIG?: BrainConfigKv;
 }
 
-export const CONFIG_KV_BINDING_NAMES = ["BRAIN_CONFIG", "MICHANBOT_CONFIG"] as const;
+export const CONFIG_KV_BINDING_NAMES = ["BRAIN_CONFIG"] as const;
 
 function isValidBinding(binding: unknown, methods: readonly string[]): boolean {
   return Boolean(
@@ -270,29 +268,15 @@ function isValidBinding(binding: unknown, methods: readonly string[]): boolean {
   );
 }
 
-/**
- * Resolve Brain's config KV namespace binding, preferring `BRAIN_CONFIG`
- * and falling back to the legacy `MICHANBOT_CONFIG` binding when present.
- */
+/** Resolve Brain's `BRAIN_CONFIG` KV namespace binding. */
 export function getConfigKv(env: unknown): BrainConfigKv | null {
   const map = source(env);
-  for (const name of CONFIG_KV_BINDING_NAMES) {
-    const candidate = map[name];
-    if (isValidBinding(candidate, ["get"])) {
-      return candidate as BrainConfigKv;
-    }
-  }
-  return null;
+  const candidate = map.BRAIN_CONFIG;
+  return isValidBinding(candidate, ["get"]) ? (candidate as BrainConfigKv) : null;
 }
 
-/** Returns the active config KV binding name ("BRAIN_CONFIG" or legacy "MICHANBOT_CONFIG") for diagnostics. */
-export function getConfigKvBindingName(env: unknown): "BRAIN_CONFIG" | "MICHANBOT_CONFIG" {
-  const map = source(env);
-  for (const name of CONFIG_KV_BINDING_NAMES) {
-    if (isValidBinding(map[name], ["get"])) {
-      return name;
-    }
-  }
+/** Returns the active config KV binding name (`BRAIN_CONFIG`) for diagnostics. */
+export function getConfigKvBindingName(_env?: unknown): "BRAIN_CONFIG" {
   return "BRAIN_CONFIG";
 }
 
@@ -307,23 +291,12 @@ function checkBinding(env: ConfigSource, issues: ConfigurationIssue[], name: str
 }
 
 function checkConfigKvBinding(env: ConfigSource, issues: ConfigurationIssue[]): void {
-  const primary = env.BRAIN_CONFIG;
-  if (primary !== undefined && primary !== null) {
-    if (!isValidBinding(primary, ["get", "put"])) {
-      issues.push({
-        name: "BRAIN_CONFIG",
-        instruction: "Configure the BRAIN_CONFIG binding in wrangler.jsonc (kv_namespaces) and provision its Cloudflare resource. See docs/CONFIGURATION.md."
-      });
-    }
-    return;
+  if (!isValidBinding(env.BRAIN_CONFIG, ["get", "put"])) {
+    issues.push({
+      name: "BRAIN_CONFIG",
+      instruction: "Configure the BRAIN_CONFIG binding in wrangler.jsonc (kv_namespaces) and provision its Cloudflare resource. See docs/CONFIGURATION.md."
+    });
   }
-  if (isValidBinding(env.MICHANBOT_CONFIG, ["get", "put"])) {
-    return;
-  }
-  issues.push({
-    name: "BRAIN_CONFIG",
-    instruction: "Configure the BRAIN_CONFIG binding in wrangler.jsonc (kv_namespaces) and provision its Cloudflare resource. See docs/CONFIGURATION.md."
-  });
 }
 
 function checkOptionalBinding(env: ConfigSource, issues: ConfigurationIssue[], name: string, methods: readonly string[], section: string): void {
@@ -377,59 +350,30 @@ export function assertGenerationEnvironment(value: unknown): void {
   if (issues.length) throw new ConfigurationError(issues);
 }
 
-export const TWITCH_SERVICE_BINDING_NAMES = ["TWITCH_SERVICE", "MICHANBOT_TWITCH"] as const;
+export const TWITCH_SERVICE_BINDING_NAMES = ["TWITCH_SERVICE"] as const;
 
-/**
- * Resolve Brain's Twitch adapter service binding, preferring `TWITCH_SERVICE`
- * and falling back to the legacy `MICHANBOT_TWITCH` binding when present.
- */
+/** Resolve Brain's optional `TWITCH_SERVICE` binding (transitional queue consumer only). */
 export function getTwitchService<T = Record<string, unknown>>(env: unknown): T | null {
   const map = source(env);
-  for (const name of TWITCH_SERVICE_BINDING_NAMES) {
-    const candidate = map[name];
-    if (
-      candidate &&
-      (typeof candidate === "object" || typeof candidate === "function")
-    ) {
-      return candidate as T;
-    }
+  const candidate = map.TWITCH_SERVICE;
+  if (candidate && (typeof candidate === "object" || typeof candidate === "function")) {
+    return candidate as T;
   }
   return null;
 }
 
-/** Returns the active Twitch service binding name ("TWITCH_SERVICE" or legacy "MICHANBOT_TWITCH") for diagnostics. */
-export function getTwitchServiceBindingName(env: unknown): "TWITCH_SERVICE" | "MICHANBOT_TWITCH" {
-  const map = source(env);
-  for (const name of TWITCH_SERVICE_BINDING_NAMES) {
-    const candidate = map[name];
-    if (
-      candidate &&
-      (typeof candidate === "object" || typeof candidate === "function")
-    ) {
-      return name;
-    }
-  }
+/** Returns the Twitch service binding name (`TWITCH_SERVICE`) for diagnostics. */
+export function getTwitchServiceBindingName(_env?: unknown): "TWITCH_SERVICE" {
   return "TWITCH_SERVICE";
 }
 
 function checkTwitchServiceBinding(env: ConfigSource, issues: ConfigurationIssue[]): void {
-  const primary = env.TWITCH_SERVICE;
-  if (primary !== undefined && primary !== null) {
-    if (!isValidBinding(primary, ["deliverReply", "getBrainInstructions"])) {
-      issues.push({
-        name: "TWITCH_SERVICE",
-        instruction: "Configure the TWITCH_SERVICE binding in wrangler.jsonc (services) and provision its Cloudflare resource. See docs/CONFIGURATION.md."
-      });
-    }
-    return;
+  if (!isValidBinding(env.TWITCH_SERVICE, ["deliverReply", "getBrainInstructions"])) {
+    issues.push({
+      name: "TWITCH_SERVICE",
+      instruction: "Configure the TWITCH_SERVICE binding in wrangler.jsonc (services) and provision its Cloudflare resource. See docs/CONFIGURATION.md."
+    });
   }
-  if (isValidBinding(env.MICHANBOT_TWITCH, ["deliverReply", "getBrainInstructions"])) {
-    return;
-  }
-  issues.push({
-    name: "TWITCH_SERVICE",
-    instruction: "Configure the TWITCH_SERVICE binding in wrangler.jsonc (services) and provision its Cloudflare resource. See docs/CONFIGURATION.md."
-  });
 }
 
 /** Transitional Twitch queue binding, validated only when Brain's legacy Queue consumer is used. */

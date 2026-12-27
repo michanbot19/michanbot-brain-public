@@ -34,9 +34,9 @@ Run the commands in your `michanbot-brain` checkout directory, using the correct
 | `LANGUAGE_ADAPTATION_BROADCAST_LOOKUP_ENABLED` *(optional)* | Omit (defaults to `"true"`) or set to `"true"` / `"false"` |
 | `LANGUAGE_ADAPTATION_BROADCAST_CACHE_TTL_SECONDS` *(optional)* | Omit (defaults to `604800`) or set to an integer `>= 60` |
 | `LANGUAGE_ADAPTATION_COLD_START_INTRO_ENABLED` *(optional)* | Omit (defaults to `"true"`) or set to `"true"` / `"false"` |
-| `BRAIN_CONFIG` | Configure `kv_namespaces` binding (`BRAIN_CONFIG`; legacy `MICHANBOT_CONFIG` also accepted) and provision the KV namespace |
+| `BRAIN_CONFIG` | Configure `kv_namespaces` binding (`BRAIN_CONFIG`) and provision the KV namespace |
 | `CHAT_MEMORY_DB` | Configure `d1_databases` with your database; apply migrations (`npx wrangler d1 migrations apply CHAT_MEMORY_DB --remote`) or let Brain auto-create tables on first use |
-| `TWITCH_SERVICE` *(legacy queue only)* | Not required for standalone one-way `Twitch → Brain` deployments; only validated when Brain's legacy Queue consumer is used (`TWITCH_SERVICE` or legacy `MICHANBOT_TWITCH`) |
+| `TWITCH_SERVICE` *(legacy queue only)* | Not required for standalone one-way `Twitch → Brain` deployments; only validated when Brain's legacy Queue consumer is used |
 | `USER_RATE_LIMITER` / `CHANNEL_RATE_LIMITER` *(optional)* | Optional `ratelimits` bindings in `wrangler.jsonc`; if configured, must expose `.limit()` |
 | `BRAIN_CONFIG:gemini:persona:core` | Upload a platform-neutral core persona into `BRAIN_CONFIG` KV |
 

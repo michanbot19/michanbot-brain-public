@@ -66,7 +66,7 @@ export function createCorePersonaProvider(
 
 /**
  * On-demand Twitch instructions provider via Brain's private TWITCH_SERVICE
- * (or legacy MICHANBOT_TWITCH) service binding. Prefers the v1 getContextEntries()
+ * service binding. Prefers the v1 getContextEntries()
  * RPC and falls back seamlessly to legacy getBrainInstructions() during rolling deployments.
  */
 export function createTwitchInstructionsProvider(
