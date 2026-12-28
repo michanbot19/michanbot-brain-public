@@ -50,7 +50,7 @@ Both Workers live in the same Cloudflare account: **[michanbot-twitch-public](ht
 - **Best-effort language detection:** The bot tries to guess the reply language from the message itself, recent chat, and channel info—which isn't always perfect. When unsure, it may fall back to your default language or answer in multiple languages. See [Language Detection](docs/features/language-detection.md) for details.
 - **Short-term memory only:** It only loads a few minutes of recent chat for replies (enforcing a 24-hour read cutoff, with physical rows purged within ~48 hours by the daily cron), so it won't remember yesterday's stream.
 - **Provider eligibility & quotas:** Busy chats can hit Google Gemini rate limits (causing brief pauses or fallback replies) or Cloudflare Queues Free limits (10,000 ops/day ≈ ~3,300 chat messages/day). Under Google's Gemini API Additional Terms of Service, operators must be **18+**, the API **cannot** be used in services directed towards or likely to be accessed by individuals under 18, and **Paid Services** are required when serving users in the EEA, Switzerland, or the UK—see [PRIVACY.md](PRIVACY.md).
-- **Needs a platform adapter:** Brain does not connect to Twitch directly—pair it with **[michanbot-twitch-public](https://github.com/michanbot19/michanbot-twitch-public)** for the core Twitch bot. Optional extensions (`michanbot-discord-public` for Discord chat, `michanbot-monitor-public` for health checks) are separate repositories and are not required.
+- **Needs a platform adapter:** Brain does not connect to Twitch directly—pair it with **[michanbot-twitch-public](https://github.com/michanbot19/michanbot-twitch-public)** for the core Twitch bot. Optional extensions (**MiChanBot Discord** for Discord chat and **MiChanBot Monitor** for health checks — coming soon) are separate repositories and are not required to run the Twitch bot.
 
 ---
 
@@ -79,7 +79,7 @@ Clones the repository locally, keeps your `wrangler.jsonc` **git-ignored** (`npm
 ## Links
 
 - **[MiChanBot Twitch](https://github.com/michanbot19/michanbot-twitch-public)** — Core Twitch adapter (required to connect to Twitch chat)
-- Optional extensions: **[MiChanBot Discord](https://github.com/michanbot19/michanbot-discord-public)** · **[MiChanBot Monitor](https://github.com/michanbot19/michanbot-monitor-public)**
+- Optional extensions *(not required)*: **MiChanBot Discord** *(Coming soon)* · **MiChanBot Monitor** *(Coming soon)*
 - [Feature requests & contributing](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 - [Privacy policy](PRIVACY.md) · [Security policy](SECURITY.md) · [MIT License](LICENSE)
 
