@@ -24,7 +24,7 @@ test("invalid rule names and non-array reports cannot inject output", () => {
   assert.throws(() => summarizeFindings({ Secret: "oops" }), /findings array/);
 });
 
-test("security scan fetches full history, scans all refs, and never uploads a raw report", () => {
+test("security scan fetches full history, scans all refs with non-zero coverage, never uploads raw reports, and tests.yml has no redundant scan", () => {
   const text = readFileSync(new URL("../.github/workflows/security-history.yml", import.meta.url), "utf8");
   assert.match(text, /fetch-depth: 0/);
   assert.match(text, /persist-credentials: false/);
@@ -32,5 +32,13 @@ test("security scan fetches full history, scans all refs, and never uploads a ra
   assert.match(text, /--redact=100/);
   assert.match(text, /sha256sum --check --status/);
   assert.match(text, /set \+e -uo pipefail/);
+  assert.match(text, /--is-shallow-repository/);
+  assert.match(text, /git rev-list --all --count/);
+  assert.match(text, /commits\?\\s\+scanned/);
+  assert.match(text, /\[ -z "\$scanned_commits" \] \|\| \[ "\$scanned_commits" -lt 1 \]/);
+  assert.match(text, /scanned \$\{scanned_commits\} commit\(s\) across \$\{reachable_commits\} reachable commit\(s\)/);
   assert.doesNotMatch(text, /upload-artifact|--no-git/);
+
+  const testsWorkflow = readFileSync(new URL("../.github/workflows/tests.yml", import.meta.url), "utf8");
+  assert.doesNotMatch(testsWorkflow, /gitleaks|secret-scan/i);
 });

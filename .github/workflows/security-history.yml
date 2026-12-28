@@ -22,8 +22,8 @@ jobs:
           persist-credentials: false
 
       # Pin an official release and verify its published linux_x64 SHA-256.
-      # Avoid gitleaks-action@v2 (obsolete Node 20 runtime), and don't rely
-      # on actions or scanners whose version silently changes.
+      # Avoid gitleaks-action@v2 (obsolete Node 20 runtime) and range-only scans
+      # that can pass with 0 commits scanned on merge commits.
       - name: Install verified Gitleaks v8.30.1
         shell: bash
         run: |
@@ -41,6 +41,16 @@ jobs:
         shell: bash
         run: |
           set +e -uo pipefail
+          if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+            echo "::error::Shallow checkout detected; refusing to report full-history scan as clean."
+            exit 1
+          fi
+          reachable_commits="$(git rev-list --all --count)"
+          if [ "${reachable_commits:-0}" -lt 1 ]; then
+            echo "::error::Expected at least 1 reachable Git commit to scan, found ${reachable_commits:-0}."
+            exit 1
+          fi
+
           # The JSON report may contain sensitive matches, despite redacted
           # terminal output. Never upload it as an artifact or print it.
           report="$RUNNER_TEMP/gitleaks-report.json"
@@ -54,7 +64,17 @@ jobs:
           status=$?
 
           if [ "$status" -eq 0 ]; then
-            echo "Gitleaks: no findings in reachable Git history."
+            scanned_commits="$(node -e '
+              const fs = require("node:fs");
+              const text = fs.readFileSync(process.argv[1], "utf8").replace(/\x1b\[[0-9;]*m/g, "");
+              const match = text.match(/(\d+)\s+commits?\s+scanned/i);
+              process.stdout.write(match ? match[1] : "");
+            ' "$private_log")"
+            if [ -z "$scanned_commits" ] || [ "$scanned_commits" -lt 1 ]; then
+              echo "::error::Gitleaks exited 0 without scanning any commits (scanned=${scanned_commits:-0}, reachable=${reachable_commits})."
+              exit 1
+            fi
+            echo "Gitleaks: scanned ${scanned_commits} commit(s) across ${reachable_commits} reachable commit(s); no findings."
             exit 0
           fi
 
