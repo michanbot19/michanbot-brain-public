@@ -12,7 +12,7 @@ Sign in to <https://dash.cloudflare.com/> and create these two items:
 
 1. Open **Workers KV**: <https://dash.cloudflare.com/?to=/:account/workers/kv/namespaces> *(sidebar: **Storage & databases → Workers KV**)*.
 2. Click **Create instance** (or **Create a namespace**).
-3. Name it something generic like `my-bot-config` *(any display name works—Brain connects by Namespace ID, while `"binding": "BRAIN_CONFIG"` in `wrangler.jsonc` stays unchanged)* and click **Create**.
+3. Name it `my-bot-config` *(or any name you prefer—you'll paste its Namespace ID into `wrangler.jsonc` below)* and click **Create**.
 4. Copy its **Namespace ID** (a 32-character ID) and save it in your notes.
 
 ### B. Create a D1 SQLite Database *(stores short-term chat memory)*
